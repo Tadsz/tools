@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Realtime Stewart acid–base analysis with sliders: SID, ATOT and PCO₂ effects, strong ion gap and gamblegram, plus a Simulate mode where pH is calculated.">
+<title>Live Acid–Base Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, exact — a bedside reference card, not a marketing page.
+   IDEA: a blood-gas printout that answers back; in Simulate mode it becomes Stewart's model, with pH as the output.
+   PICTURE: the pH-effect bars (red = acidifying, blue = alkalinising) set large beside the controls.
+   COLOUR and TYPE: white ground, ink, red and blue from the original charts, orange for lactate; IBM Plex Sans with tabular figures, Plex Serif title.
+   LAYOUT: controls column left, live report right (sticky on wide screens); on phones a sticky result strip sits above the sliders. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#d3e0fb,#1c2c4f);
+ --lac:light-dark(#c2410c,#fb923c);--sig:light-dark(#eeb1aa,#5c2620);--on:light-dark(#ffffff,#0f1216);
+ --grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--bg);margin:14px 0 6px}
+.seg button{flex:1;border:0;background:transparent;padding:8px;min-height:44px;font:inherit;font-size:15px;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 2px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip.back{border-color:var(--ink);font-weight:500}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.f.hide{display:none}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.lab label{font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.fr input:disabled{border-style:dashed;opacity:1;color:var(--ink)}
+.u{flex:0 0 5.4em;font-size:14px;color:var(--mute);white-space:nowrap}
+select.u,select.kind{border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 4px;min-height:36px;font-size:14px}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+input[type=range]:disabled{opacity:.45}
+.ref{font-size:13px;color:var(--mute)}
+.model{margin-top:16px;border-top:1px solid var(--rule);padding-top:10px}
+.model summary{font-size:15px}
+.model label{display:block;font-size:14px;margin:12px 0 4px;font-weight:500}
+.model select{width:100%;min-height:42px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 8px;font-size:15px}
+.model select:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:4px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}.verdict.k{color:var(--alk)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.6em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.br.big .tr{height:26px}.br.big .l{font-weight:600}
+.axis{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.6em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i,.ggl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.gg{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px 10px;align-items:center}
+.gb{display:flex;height:46px;border-radius:4px;overflow:hidden;background:var(--track)}
+.gb i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;line-height:1.15;text-align:center;overflow:hidden;white-space:nowrap;transition:flex-basis .12s;border-right:1px solid var(--bg)}
+.ggl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+details.about{margin-top:8px;color:var(--mute);font-size:15px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:6.4em minmax(0,1fr) 4em}.br .l{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tr i,.gb i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Acid–base analysis, live</h1>
+  <p>Move any slider and the Stewart analysis rewrites itself. Red pushes pH down (acidifying), blue pushes it up (alkalinising).</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-mode="an">Analyse a blood gas</button><button data-mode="sim">Simulate</button></div>
+  <p class="note" id="modeNote"></p>
+  <div class="presets" id="presets"></div>
+  <div id="fields"></div>
+  <details class="model">
+   <summary>Model settings: <span id="msum"></span></summary>
+   <div class="seg" id="calcSeg" role="group" aria-label="Calculation"><button data-calc="fix">Corrected</button><button data-calc="abo">acidbase.org</button></div>
+   <p class="note" id="calcNote"></p>
+   <label for="kc">CO₂ constant K<sub>C</sub>, (Eq/L)²/mmHg</label>
+   <select id="kc"><option value="24.4">2.44 × 10⁻¹¹ (pK 6.1, S 0.0307; acidbase.org)</option><option value="24.6">2.46 × 10⁻¹¹ (Kellum bedside formula)</option><option value="25.8">2.58 × 10⁻¹¹ (Stewart 1981, Table 7.1)</option></select>
+  </details>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Change in pH from 7.42, split by Stewart's three independent variables</h3>
+  <div class="bars" id="effects"></div>
+  <div class="axis"><span></span><div id="effAxis"></div><span></span></div>
+  <div class="key"><span><i style="background:var(--acid)"></i>acidifying</span><span><i style="background:var(--alk)"></i>alkalinising</span><span id="effNote"></span></div>
+  <div id="warn"></div>
+
+  <div class="txt" id="overview"></div>
+  <details class="about"><summary>About the Stewart approach</summary>
+   <p>Only three independent variables set pH: the <b>strong ion difference (SID)</b>, the <b>total weak acid (A<sub>TOT</sub>)</b> and <b>PCO₂</b>. pH and HCO₃⁻ are dependent: they follow from those three. SID is the charge difference between fully dissociated cations and anions, such as Na⁺, Cl⁻ and lactate. A<sub>TOT</sub> is mainly albumin and inorganic phosphate. A lower SID, a higher A<sub>TOT</sub> or a higher PCO₂ is acidifying; the opposite is alkalinising.</p>
+   <p>Analyse mode runs this backwards from a measured blood gas and works out how large the unmeasured anions must be. Simulate mode runs it forwards: you set the strong ions, weak acids and PCO₂, and the page calculates pH.</p>
+  </details>
+
+  <h2>Closer look at SID and A<sub>TOT</sub></h2>
+  <h3>Shift from reference in SID (strong ions) or in A<sub>TOT</sub> charge at pH 7.42, mEq/L</h3>
+  <div class="bars" id="deltas"></div>
+  <div class="axis"><span></span><div id="dAxis"></div><span></span></div>
+  <div class="txt" id="closer" style="margin-top:12px"></div>
+
+  <h2>Gamblegram</h2>
+  <div class="gg" id="gg"></div>
+  <div class="ggl" id="ggl"></div>
+  <div class="txt" id="ggtxt" style="margin-top:14px"></div>
+ </section>
+</div>
+
+<footer><div>
+  <p>Realtime adaptation of the acidbase.org analysis module, extended with a Simulate mode. Everything is calculated in your browser.</p>
+  <p><b>Equations.</b> HCO₃⁻ = K<sub>C</sub> × PCO₂ / [H⁺]. Albumin⁻ = albumin (g/L) × (0.123 pH − 0.631) and Pᵢ⁻ = phosphate (mmol/L) × (0.309 pH − 0.469), the Figge–Fencl linear formulas; globulins are not modelled. Corrected mode adds CO₃²⁻ (K₃ 6 × 10⁻¹¹ Eq/L), OH⁻ (K′w 4.4 × 10⁻¹⁴) and H⁺ from Stewart's charge balance (1981, eq. 7.2.6). Effective SID is the sum of these buffer anions; apparent SID = Na⁺ + K⁺ + 2Ca + 2Mg − Cl⁻; SIG = apparent SID − lactate − effective SID.</p>
+  <p><b>Reference state.</b> pH 7.422 (HCO₃⁻ 24.5 mmol/L at PCO₂ 38 mmHg), Na⁺ 142, Cl⁻ 106, K⁺ 4.1, lactate 1.1, calcium 2.3 total or 1.2 ionised, magnesium 0.8 total or 0.53 ionised, albumin 44 g/L, phosphate 1.0. These reproduce every reference value acidbase.org displays; albumin 44 g/L is inferred from them, and the ionised values are typical midpoints. With these values the reference SIG is about 6.4 mEq/L with total calcium and magnesium, or 3.7 with ionised; Kellum's theoretical normal SIG is zero.</p>
+  <p><b>Severity words</b>, inferred from acidbase.org's output: extreme acidemia below 7.00, severe 7.00–7.19, mild 7.20–7.37, near-normal 7.38–7.46, mild alkalemia 7.47–7.59, severe 7.60–7.69, extreme from 7.70. For education; check clinical decisions against the reference implementation.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const K3=6e-11,KW=4.4e-14; // Stewart 1981, Table 7.1: plasma at 37 °C
+const REF={pH:7.422,pc:38,alb:44,p:1,na:142,cl:106,k:4.1,lac:1.1,ca:{t:2.3,i:1.2},mg:{t:0.8,i:0.53}};
+const FIT={SID:38.68,pc:38.06,alb:44.9,p:0.88}; // acidbase.org mode only: fitted so the effect bars match the site within 0.0003 pH
+const slA=pH=>0.123*pH-0.631,slP=pH=>0.309*pH-0.469; // Figge–Fencl charge per g/L albumin, per mmol/L phosphate
+function parts(o,pH,pc,alb,p){
+ const Hn=10**(9-pH),HCO3=o.kc*pc/Hn,Alb=alb*slA(pH),Pi=p*slP(pH);
+ const minor=o.minor?K3*1e9*HCO3/Hn+KW*1e12/Hn-Hn*1e-6:0; // CO3(2-) in mEq, OH-, minus H+
+ return{Hn,HCO3,Alb,Pi,A:Alb+Pi,minor,BB:HCO3+Alb+Pi+minor};
+}
+function solve(o,SID,alb,p,pc){let lo=5,hi=9.5;for(let i=0;i<64;i++){const m=(lo+hi)/2;if(parts(o,m,pc,alb,p).BB<SID)lo=m;else hi=m}return(lo+hi)/2}
+function refs(o,kd){
+ const c=parts(o,REF.pH,REF.pc,REF.alb,REF.p),Oth=REF.k+2*REF.ca[kd.ca]+2*REF.mg[kd.mg],SIDa=REF.na+Oth-REF.cl,XA=SIDa-c.BB;
+ return{...c,SID:c.BB,Oth,SIDa,XA,SIG:XA-REF.lac};
+}
+function effects(o,P,pH,R){
+ if(o.abo)return{SID:pH-solve(o,FIT.SID,P.alb,P.p,P.pc),A:pH-solve(o,P.SID,FIT.alb,FIT.p,P.pc),PC:pH-solve(o,P.SID,P.alb,P.p,FIT.pc)};
+ // Shapley: average the effect of moving each variable from reference to patient over all six orders
+ const V=[];for(let m=0;m<8;m++)V.push(solve(o,m&1?P.SID:R.SID,m&2?P.alb:REF.alb,m&2?P.p:REF.p,m&4?P.pc:REF.pc));
+ const phi=b=>{let t=0;for(let m=0;m<8;m++){if(m&b)continue;const n=(m&1?1:0)+(m&2?1:0)+(m&4?1:0);t+=(n===1?1/6:1/3)*(V[m|b]-V[m])}return t};
+ return{SID:phi(1),A:phi(2),PC:phi(4)};
+}
+function analyse(o,S,kd,sim){
+ const Oth=S.k+2*S.ca+2*S.mg,SIDa=S.na+Oth-S.cl;
+ const pH=sim?solve(o,SIDa-S.lac-S.sig,S.alb,S.p,S.pc):S.ph;
+ const c=parts(o,pH,S.pc,S.alb,S.p),SID=c.BB,XA=SIDa-SID,R=refs(o,kd);
+ return{...c,pH,SID,Oth,SIDa,XA,SIG:XA-S.lac,R,A742:S.alb*slA(REF.pH)+S.p*slP(REF.pH),
+  eff:effects(o,{SID,alb:S.alb,p:S.p,pc:S.pc},pH,R),d:pH-REF.pH};
+}
+// MODEL END
+
+const F=[
+ {id:'ph',g:'Blood gas',l:'pH',v:7.28,lo:6,U:[{n:'',f:1,min:6.9,max:7.9,s:0.01,d:2}]},
+ {id:'pc',l:'PCO₂',v:32,U:[{n:'mmHg',f:1,min:10,max:120,s:0.5,d:1},{n:'kPa',f:7.5,min:1.3,max:16,s:0.05,d:2}]},
+ {id:'na',g:'Strong ions → SID',l:'Sodium (Na⁺)',v:138,U:[{n:'mmol/L',f:1,min:110,max:170,s:0.5,d:1}]},
+ {id:'k',l:'Potassium (K⁺)',v:4.1,U:[{n:'mmol/L',f:1,min:1.5,max:9,s:0.1,d:1}]},
+ {id:'ca',l:'Calcium',v:2.1,K:{t:[{n:'mmol/L',f:1,min:1,max:4,s:0.05,d:2},{n:'mg/dL',f:1/4.008,min:4,max:16,s:0.1,d:1}],i:[{n:'mmol/L',f:1,min:0.5,max:2,s:0.01,d:2},{n:'mg/dL',f:1/4.008,min:2,max:8,s:0.05,d:2}]}},
+ {id:'mg',l:'Magnesium',v:0.8,K:{t:[{n:'mmol/L',f:1,min:0.2,max:3,s:0.05,d:2}],i:[{n:'mmol/L',f:1,min:0.1,max:2,s:0.01,d:2}]}},
+ {id:'cl',l:'Chloride (Cl⁻)',v:109,U:[{n:'mmol/L',f:1,min:70,max:140,s:0.5,d:1}]},
+ {id:'lac',l:'Lactate',v:4.2,lo:0,U:[{n:'mmol/L',f:1,min:0,max:25,s:0.1,d:1}]},
+ {id:'sig',l:'Other unmeasured anions (SIG)',v:6.4,lo:-50,U:[{n:'mEq/L',f:1,min:-5,max:40,s:0.1,d:1}]},
+ {id:'alb',g:'Weak acids → A<sub>TOT</sub>',l:'Albumin',v:24,U:[{n:'g/L',f:1,min:5,max:60,s:0.5,d:1},{n:'g/dL',f:10,min:0.5,max:6,s:0.05,d:2}]},
+ {id:'p',l:'Phosphate (Pᵢ)',v:1.6,U:[{n:'mmol/L',f:1,min:0.2,max:5,s:0.05,d:2}]},
+];
+const P=[
+ {n:'Reference',v:{ph:7.42,pc:38,cl:106,na:142,alb:44,lac:1.1,k:4.1,ca:2.3,mg:0.8,p:1}},
+ {n:'Sepsis, lactate',v:{ph:7.28,pc:32,cl:109,na:138,alb:24,lac:4.2,k:4.1,ca:2.1,mg:0.8,p:1.6}},
+ {n:'Saline load',v:{ph:7.31,pc:36,cl:118,na:141,alb:35,lac:1.2,k:4,ca:2.2,mg:0.8,p:1}},
+ {n:'Vomiting',v:{ph:7.52,pc:46,cl:88,na:136,alb:42,lac:1.3,k:3.1,ca:2.3,mg:0.8,p:1}},
+ {n:'Hypoventilation',v:{ph:7.24,pc:68,cl:101,na:139,alb:38,lac:1,k:4.4,ca:2.3,mg:0.8,p:1.2}},
+];
+const FM=Object.fromEntries(F.map(f=>[f.id,f]));
+const $=id=>document.getElementById(id);
+const unit=f=>f.U[f.ui];
+const S={};let mode='an',calc='fix',kc=24.4,snap=null,sv={};
+try{sv=JSON.parse(localStorage.getItem('ab-live-2')||'{}')||{}}catch(e){sv={}}
+for(const f of F){const x=sv.v?.[f.id],u=sv.u?.[f.id];
+ if(f.K){f.kind=sv.k?.[f.id]==='i'?'i':'t';f.U=f.K[f.kind]}
+ S[f.id]=Number.isFinite(x)?x:f.v;f.ui=Number.isInteger(u)&&u>=0&&u<f.U.length?u:0}
+if(sv.mode==='sim')mode='sim';if(sv.calc==='abo')calc='abo';if([24.4,24.6,25.8].includes(sv.kc))kc=sv.kc;
+if(sv.snap&&typeof sv.snap==='object')snap=sv.snap;
+const save=()=>{try{localStorage.setItem('ab-live-2',JSON.stringify({v:S,u:Object.fromEntries(F.map(f=>[f.id,f.ui])),k:{ca:FM.ca.kind,mg:FM.mg.kind},mode,calc,kc,snap}))}catch(e){}};
+const kinds=()=>({ca:FM.ca.kind,mg:FM.mg.kind});
+const opts=()=>calc==='abo'?{kc:24.4,minor:false,abo:true}:{kc,minor:true,abo:false};
+const run=sim=>analyse(opts(),S,kinds(),sim);
+if(mode==='sim'&&!snap){S.sig=run(false).SIG;snap={...S}}
+
+// Controls
+let g0='',h='';
+for(const f of F){
+ if(f.g&&f.g!==g0){g0=f.g;h+=`<h3>${f.g}</h3>`}
+ const u=f.U.length>1?`<select class="u" id="${f.id}-u" aria-label="${f.l} unit">${f.U.map((x,i)=>`<option value="${i}">${x.n}</option>`).join('')}</select>`:`<span class="u">${f.U[0].n||'&nbsp;'}</span>`;
+ const ks=f.K?`<select class="kind" id="${f.id}-k" aria-label="${f.l} measured as"><option value="t">total</option><option value="i">ionised</option></select>`:'';
+ h+=`<div class="f" id="f-${f.id}"><div class="fr"><span class="lab"><label for="${f.id}-n" id="${f.id}-l">${f.l}</label>${ks}</span><input type="number" id="${f.id}-n" inputmode="${f.lo<0?'text':'decimal'}">${u}</div>
+ <input type="range" id="${f.id}-r" aria-label="${f.l} slider"><div class="ref" id="${f.id}-ref"></div></div>`;
+}
+$('fields').innerHTML=h;
+$('presets').innerHTML=P.map((p,i)=>`<button class="chip" data-p="${i}">${p.n}</button>`).join('')+'<button class="chip back" data-p="back" id="backChip">Back to analysed case</button>';
+
+function syncField(f){
+ const u=unit(f),r=$(f.id+'-r'),n=$(f.id+'-n');
+ r.min=u.min;r.max=u.max;r.step=u.s;n.step=u.s;
+ const v=S[f.id]/u.f;r.value=v;
+ if(document.activeElement!==n)n.value=+v.toFixed(u.d);
+ const sel=$(f.id+'-u');if(sel)sel.value=f.ui;
+ const ks=$(f.id+'-k');if(ks)ks.value=f.kind;
+}
+for(const f of F){
+ const r=$(f.id+'-r'),n=$(f.id+'-n'),sel=$(f.id+'-u'),ks=$(f.id+'-k');
+ r.addEventListener('input',()=>{S[f.id]=+r.value*unit(f).f;n.value=+(+r.value).toFixed(unit(f).d);update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=(f.lo??1e-6)){S[f.id]=v*unit(f).f;r.value=v;update()}});
+ n.addEventListener('blur',()=>syncField(f));
+ if(sel)sel.addEventListener('change',()=>{f.ui=+sel.value;syncField(f);update()});
+ if(ks)ks.addEventListener('change',()=>{const old=S[f.id];f.kind=ks.value;f.U=f.K[f.kind];if(f.ui>=f.U.length)f.ui=0;S[f.id]=REF[f.id][f.kind];
+  if(mode==='sim'){S.sig+=2*(S[f.id]-old);if(snap)snap[f.id]=S[f.id]} // re-expressing Ca or Mg must not move the simulated pH
+  syncField(f);if(mode==='sim')syncField(FM.sig);update()});
+ syncField(f);
+}
+function setMode(m){
+ if(m===mode)return;
+ if(m==='sim'){S.sig=run(false).SIG;snap={...S}}else S.ph=run(true).pH;
+ mode=m;F.forEach(syncField);update();
+}
+$('modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
+$('calcSeg').addEventListener('click',e=>{const b=e.target.closest('[data-calc]');if(b){calc=b.dataset.calc;update()}});
+$('kc').addEventListener('change',e=>{kc=+e.target.value;update()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;
+ if(b.dataset.p==='back'){if(snap){Object.assign(S,snap);S.sig=run(false).SIG}}
+ else{Object.assign(S,P[b.dataset.p].v);for(const id of['ca','mg']){const g=FM[id];if(g.kind==='i'){g.kind='t';g.U=g.K.t;if(g.ui>=g.U.length)g.ui=0}}
+  if(mode==='sim'){S.sig=run(false).SIG;snap={...S}}}
+ F.forEach(syncField);update()});
+
+// Text helpers
+const n1=x=>(Math.abs(x)<0.05?0:x).toFixed(1),n2=x=>Math.abs(x).toFixed(2),nm=x=>Math.round(Math.abs(x));
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const Hof=pH=>10**(9-pH);
+function sev(pH){
+ if(pH<7)return['extreme acidemia','a'];if(pH<7.2)return['severe acidemia','a'];if(pH<7.38)return['mild acidemia','a'];
+ if(pH<REF.pH)return['essentially a normal pH, formally slightly on the acidemic side',''];
+ if(pH<7.47)return['essentially a normal pH, formally slightly on the alkalemic side',''];
+ if(pH<7.6)return['mild alkalemia','k'];if(pH<7.7)return['severe alkalemia','k'];return['extreme alkalemia','k'];
+}
+const incdec=x=>x<0?'a decrease':'an increase';
+const sw=x=>x>0?'increase':'decrease';
+function effText(e,pH){const dH=Hof(pH)-Hof(pH-e);
+ return `responsible for a <b>pH ${e<0?'decrease':'increase'} of ${n2(e)} pH points</b> (${dH>0?'an increase':'a decrease'} of about ${nm(dH)} nM of H⁺ ions)`}
+function bars(el,rows,lim,dp){
+ el.innerHTML=rows.map(([l,v,big])=>{const w=Math.min(Math.abs(v)/lim,1)*50,c=v<0?'var(--acid)':'var(--alk)';
+  const show=Math.abs(v)<Math.pow(10,-dp)/2?'0':sgn(v,dp);
+  return `<div class="br${big?' big':''}"><span class="l">${l}</span><div class="tr"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${show}</span></div>`}).join('');
+}
+const axis=(el,lim,dp)=>el.innerHTML=[-lim,-lim/2,0,lim/2,lim].map(x=>`<span>${x===0?'0':sgn(x,dp)}</span>`).join('');
+function refText(f,R,sSIG){
+ const u=unit(f);
+ if(f.id==='ph')return mode==='sim'?'calculated from SID, A<sub>TOT</sub> and PCO₂; reference 7.42':'reference midpoint 7.42';
+ if(f.id==='sig')return `reference ${n1(R.SIG)} (Kellum's normal: 0)`+(sSIG!=null?`; analysed case ${n1(sSIG)}`:'');
+ const rv=f.K?REF[f.id][f.kind]:REF[f.id];
+ return `reference ${(rv/u.f).toFixed(u.d)} ${u.n}`+(f.id==='alb'?' (inferred)':'');
+}
+
+function update(){
+ const sim=mode==='sim',o=opts(),kd=kinds(),m=analyse(o,S,kd,sim),R=m.R,E=m.eff;save();
+ const sSIG=sim&&snap?analyse(o,snap,kd,false).SIG:null;
+ for(const b of $('modeSeg').children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ for(const b of $('calcSeg').children)b.setAttribute('aria-pressed',String(b.dataset.calc===calc));
+ $('kc').value=String(kc);$('kc').disabled=calc==='abo';
+ $('msum').textContent=calc==='abo'?'acidbase.org':`corrected, Kc ${(kc/10).toFixed(2)} × 10⁻¹¹`;
+ $('modeNote').innerHTML=sim?'pH is calculated from SID, A<sub>TOT</sub> and PCO₂, Stewart\'s independent variables. Unmeasured anions (SIG) are now a slider, started from the analysed case.':'pH and PCO₂ are measured; the page works out which strong ions and weak acids explain them. Strong-ion sliders therefore change the unmeasured-anion gap, not pH. Switch to Simulate to let pH respond.';
+ $('calcNote').textContent=calc==='abo'?'Reproduces the numbers you validated on acidbase.org: Kc 2.44, no carbonate, and pH effects that reset one variable at a time (within 0.0003 pH of the site).':'Adds CO₃²⁻, OH⁻ and H⁺ to the charge balance, as Stewart does, and averages each pH effect over every order of change so the bars add up exactly.';
+ $('backChip').hidden=!sim;
+ $('f-sig').classList.toggle('hide',!sim);
+ const pn=$('ph-n'),pr=$('ph-r');pn.disabled=pr.disabled=sim;
+ if(sim){pr.value=m.pH;pn.value=m.pH.toFixed(2)}
+ $('ph-l').textContent=sim?'pH (calculated)':'pH';
+ for(const f of F)$(f.id+'-ref').innerHTML=refText(f,R,sSIG);
+
+ const strip=`<div><b>${m.pH.toFixed(2)}</b><span>pH${sim?', calc.':''}</span></div><div><b>${n1(m.SID)}</b><span>SID</span></div><div><b>${n1(m.SIG)}</b><span>SIG</span></div><div><b>${n1(m.A)}</b><span>A⁻</span></div><div><b>${n1(m.HCO3)}</b><span>HCO₃⁻</span></div>`;
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const [sv,sc]=sev(m.pH),v=$('verdict');
+ v.innerHTML=sv.charAt(0).toUpperCase()+sv.slice(1)+(sim&&snap?`<small>Simulated pH ${m.pH.toFixed(2)}; analysed case ${(+snap.ph).toFixed(2)}${Math.abs(m.pH-snap.ph)<0.005?'':` (${sgn(m.pH-snap.ph,2)})`}</small>`:'');
+ v.className='verdict '+sc;
+
+ const eff=[['Overall',m.d,1],['SID effect',E.SID],['A<sub>TOT</sub> effect',E.A],['PCO₂ effect',E.PC]];
+ const lim=Math.max(0.2,Math.ceil(Math.max(...eff.map(r=>Math.abs(r[1])))*10)/10);
+ bars($('effects'),eff,lim,2);axis($('effAxis'),lim,2);
+ const sum=E.SID+E.A+E.PC;
+ $('effNote').textContent=o.abo?`one variable at a time, as on acidbase.org: the three bars sum to ${sgn(sum,3)}, not ${sgn(m.d,3)}`:'each bar is averaged over every order of change, so the three add up to the overall bar';
+
+ const w=[];
+ if(m.SIG<0)w.push(`Unmeasured anions other than lactate come out negative (SIG ${n1(m.SIG)} mEq/L). Check the units for albumin, calcium and PCO₂, or consider unmeasured cations.`);
+ if(m.pH<6.9||m.pH>7.9)w.push('pH is outside 6.9–7.9, where the linear albumin and phosphate formulas lose accuracy.');
+ $('warn').innerHTML=w.map(x=>`<p class="warn">${x}</p>`).join('');
+
+ const dSID=m.SID-R.SID,dA=m.A742-R.A,dPC=S.pc-REF.pc,dH=m.Hn-R.Hn;
+ $('overview').innerHTML=`<h2>Overview</h2>
+ <p>This is a ${sim?'simulated ':''}case of <b>${sv}</b>. The <b>pH is ${m.pH.toFixed(2)}</b> (${sim?'calculated; ':''}about ${nm(m.Hn)} nM of H⁺ ions), ${incdec(m.d)} of ${n2(m.d)} pH points from 7.42, the midpoint of the reference range (${incdec(dH)} of ${nm(dH)} nM from about 38 nM).</p>
+ <p>The <b>SID is ${n1(m.SID)} mEq/L</b>, ${incdec(dSID)} of ${n1(Math.abs(dSID))} mEq/L from ${n1(R.SID)}, the reference, ${effText(E.SID,m.pH)}.</p>
+ <p><b>A<sub>TOT</sub></b> is albumin ${n1(S.alb)} g/L plus phosphate ${S.p.toFixed(2)} mmol/L. Valued at the reference pH of 7.42, these weak acids carry <b>${n1(m.A742)} mEq/L</b> of charge, ${incdec(dA)} of ${n1(Math.abs(dA))} from ${n1(R.A)} at reference concentrations, ${effText(E.A,m.pH)}. At the ${sim?'calculated':'measured'} pH they carry ${n1(m.A)} mEq/L (A⁻).</p>
+ <p>The <b>PCO₂ is ${n1(S.pc)} mmHg</b> (${(S.pc/7.5).toFixed(2)} kPa), ${incdec(dPC)} of ${n1(Math.abs(dPC))} mmHg from 38.0, the reference, ${effText(E.PC,m.pH)}.</p>`;
+
+ const D=[['Na⁺',S.na-REF.na],['K⁺ + Ca + Mg',m.Oth-R.Oth],['Cl⁻',REF.cl-S.cl],['Lactate',REF.lac-S.lac],['SIG',R.SIG-m.SIG],['Albumin',(REF.alb-S.alb)*slA(REF.pH)],['Phosphate',(REF.p-S.p)*slP(REF.pH)]];
+ const dl=Math.max(5,Math.ceil(Math.max(...D.map(r=>Math.abs(r[1])))/5)*5);
+ bars($('deltas'),D,dl,1);axis($('dAxis'),dl,0);
+ const dNa=S.na-REF.na,dO=m.Oth-R.Oth,dCl=S.cl-REF.cl,dL=S.lac-REF.lac,dG=m.SIG-R.SIG;
+ const tDiff=(kd.ca==='t'?2*(REF.ca.t-REF.ca.i):0)+(kd.mg==='t'?2*(REF.mg.t-REF.mg.i):0),tWhich=kd.ca==='t'&&kd.mg==='t'?'calcium and magnesium':kd.ca==='t'?'calcium':'magnesium';
+ $('closer').innerHTML=`<p>The first five bars are strong ions and add up to the SID shift of ${sgn(dSID,1)} mEq/L. The last two are A<sub>TOT</sub>, valued at pH 7.42 so they show changes in concentration only.</p>
+ <p><b>Sodium</b> is ${n1(S.na)} mmol/L, ${incdec(dNa)} of ${n1(Math.abs(dNa))} from 142.0, causing SID to ${sw(dNa)} by the same amount. <b>K⁺, Ca and Mg</b> total ${n1(m.Oth)} mEq/L, ${incdec(dO)} of ${n1(Math.abs(dO))} from ${n1(R.Oth)}, causing SID to ${sw(dO)} by the same amount.</p>
+ <p><b>Chloride</b> is ${n1(S.cl)} mmol/L, ${incdec(dCl)} of ${n1(Math.abs(dCl))} from 106.0, causing SID to ${sw(-dCl)} by the same amount.</p>
+ <p><b>Lactate</b> is ${n1(S.lac)} mmol/L, ${incdec(dL)} of ${n1(Math.abs(dL))} from 1.1, causing SID to ${sw(-dL)} by the same amount.</p>
+ <p><b>Other unmeasured anions (SIG)</b> are ${n1(m.SIG)} mEq/L, ${incdec(dG)} of ${n1(Math.abs(dG))} from ${n1(R.SIG)}, causing SID to ${sw(-dG)} by the same amount.${sim?' You set this in Simulate mode.':' This is the gap that remains once lactate is accounted for.'}${tDiff>0?` With total rather than ionised ${tWhich}, SIG runs about ${tDiff.toFixed(1)} mEq/L higher than it would with ionised values.`:''} Kellum's theoretical normal SIG is zero; the reference values used here (acidbase.org's midpoints) put it at ${n1(R.SIG)}, so the SIG bar shows the shift from ${n1(R.SIG)}, not from zero.</p>
+ <p><b>Albumin</b> at ${n1(S.alb)} g/L carries ${n1(m.Alb)} mEq/L at the ${sim?'calculated':'measured'} pH, or ${n1(S.alb*slA(REF.pH))} at pH 7.42 (reference ${n1(REF.alb*slA(REF.pH))}). <b>Phosphate</b> at ${S.p.toFixed(2)} mmol/L carries ${n1(m.Pi)} mEq/L, or ${n1(S.p*slP(REF.pH))} at pH 7.42 (reference ${n1(REF.p*slP(REF.pH))}). A higher A<sub>TOT</sub> is acidifying; a lower one is alkalinising.</p>`;
+
+ const cat=[['Na⁺',S.na,'var(--alk-s)','var(--ink)'],['K⁺+Ca+Mg',m.Oth,'var(--alk)','var(--on)']];
+ const an=[['Cl⁻',S.cl,'var(--acid-s)','var(--ink)'],['Lactate',S.lac,'var(--lac)','var(--on)'],['SIG',Math.max(m.SIG,0),'var(--sig)','var(--ink)'],['A⁻',m.A,'var(--acid)','var(--on)'],['HCO₃⁻',m.HCO3,'var(--grey)','var(--ink)']];
+ if(!o.abo)an.push(['CO₃²⁻ + OH⁻ − H⁺',m.minor,'var(--mute)','var(--bg)']);
+ const tsum=Math.max(...[cat,an].map(a=>a.reduce((s,x)=>s+x[1],0)));
+ const seg=a=>a.map(([l,val,c,t])=>{const pc=val/tsum*100;return `<i style="flex:0 0 ${pc}%;background:${c};color:${t}" title="${l} ${n1(val)}">${pc>9?`${l}<br>${n1(val)}`:''}</i>`}).join('');
+ $('gg').innerHTML=`<span>Cations</span><div class="gb">${seg(cat)}</div><span>Anions</span><div class="gb">${seg(an)}</div>`;
+ $('ggl').innerHTML=[...cat,...an].map(([l,val,c])=>`<span><i style="background:${c}"></i>${l} ${l.startsWith('CO')?val.toFixed(2):n1(val)}</span>`).join('');
+ $('ggtxt').innerHTML=`<p>A gamblegram puts all cations in one bar and all anions in the other. The bars are equal because plasma is electrically neutral, so the gaps become visible.</p>
+ <p>The <b>effective SID</b> is the sum of the buffer anions: HCO₃⁻ ${n1(m.HCO3)} + A⁻ ${n1(m.A)}${o.abo?'':` + CO₃²⁻, OH⁻ and H⁺ ${m.minor.toFixed(2)}`} = ${n1(m.SID)} mEq/L. The <b>apparent SID</b>, Na⁺ + K⁺ + 2Ca + 2Mg − Cl⁻, is ${n1(m.SIDa)} mEq/L, or ${n1(m.SIDa-S.lac)} once lactate is subtracted. The difference is the gap of unmeasured strong anions: <b>XA⁻ ${n1(m.XA)} mEq/L</b> in total, of which lactate is ${n1(S.lac)} and the remaining <b>${n1(m.SIG)} is the strong ion gap (SIG)</b>.</p>`;
+}
+update();
+}
+</script>
+</body>
+</html>
