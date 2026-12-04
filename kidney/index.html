@@ -210,10 +210,11 @@ function drawFlows(){
  let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--mute)"/></marker></defs>`;
  s+=`<rect x="${cx-fw/2}" y="${fy}" width="${fw}" height="${fh}" rx="10" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"/>`+lab(cx,y0+4,'filter',null,'var(--ink)');
  const xl=Math.max(8,cx-fw/2-Math.min(150,W*0.27)),xr=Math.min(W-8,cx+fw/2+Math.min(150,W*0.27));
- s+=arrow(xl,y0,cx-fw/2-2,y0,'var(--acid)')+lab(xl,y0-10,`blood ${n0(st.qb)} mL/min`,'start');
+ const px=cx-fw/2-16,qx=cx+fw/2+16;
+ s+=arrow(xl,y0,cx-fw/2-2,y0,'var(--acid)')+lab(xl,y0-24,'blood','start')+lab(xl,y0-10,`${n0(st.qb)} mL/min`,'start');
  s+=arrow(cx+fw/2,y0,xr,y0,'var(--acid)')+lab(xr,y0-10,'to patient','end');
- if(st.pre>0)s+=arrow(xl+30,y0-60,xl+30,y0-6,'var(--alk)')+lab(xl+36,y0-48,`pre ${n0(st.pre)} mL/h`,'start','var(--alk)');
- if(st.post>0)s+=arrow(xr-30,y0-60,xr-30,y0-6,'var(--alk)')+lab(xr-36,y0-48,`post ${n0(st.post)} mL/h`,'end','var(--alk)');
+ if(st.pre>0)s+=arrow(px,y0-62,px,y0-6,'var(--alk)')+lab(px-6,y0-50,`pre ${n0(st.pre)} mL/h`,'end','var(--alk)');
+ if(st.post>0)s+=arrow(qx,y0-62,qx,y0-6,'var(--alk)')+lab(qx+6,y0-50,`post ${n0(st.post)} mL/h`,'start','var(--alk)');
  if(st.qd>0)s+=arrow(cx+fw/2-10,fy+fh+44,cx+fw/2-10,fy+fh+2,'var(--lac)')+lab(cx+fw/2-4,fy+fh+40,`dialysate ${n0(st.qd)} mL/h`,'start','var(--lac)');
  s+=arrow(cx-fw/2+10,fy+fh,cx-fw/2+10,fy+fh+44,'var(--ink)')+lab(cx-fw/2+4,fy+fh+40,`effluent ${n0(o.eff)} mL/h`,'end','var(--ink)');
  svg.innerHTML=s;
