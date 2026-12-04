@@ -102,6 +102,7 @@ footer a{color:inherit}
   <div class="chips sm" id="risk"><button class="chip" data-r="10">Limit 10 mmol/L per 24 h</button><button class="chip" data-r="8">8: high risk of demyelination</button></div>
   <h3>Infusion</h3>
   <div class="chips sm" id="fluids"></div>
+  <div class="ref" id="flRef"></div>
   <div id="f-i"></div>
   <h3>Other water intake</h3>
   <div id="f-w"></div>
@@ -140,12 +141,11 @@ footer a{color:inherit}
 {
 // MODEL START
 // p: {tbw L, na0, fl infusate Na+K mmol/L, bolus mL at t=0, rate mL/h, water mL/h, uo mL/h, unk urine Na+K, from h, uo2, unk2, ins mL/h insensible}
-function run(p,hours){
- const dt=1/30;let W=p.tbw,M=p.na0*p.tbw;
+function run(p,hours){ // rates are constant within each 2-minute step, so this stepping is exact
+ const dt=1/30,N=Math.round(hours/dt);let W=p.tbw,M=p.na0*p.tbw;
  const pts=[[0,p.na0]];W+=p.bolus/1000;M+=p.fl*p.bolus/1000;pts.push([0,M/W]);
- let t=0;
- while(t<hours-1e-9){const late=t>=p.from,uo=late?p.uo2:p.uo,un=late?p.unk2:p.unk;
-  W+=(p.rate+p.water-uo-p.ins)/1000*dt;M+=(p.fl*p.rate-un*uo)/1000*dt;t+=dt;pts.push([t,W>0.5?M/W:NaN])}
+ for(let i=0;i<N;i++){const late=i*dt>=p.from-1e-9,uo=late?p.uo2:p.uo,un=late?p.unk2:p.unk;
+  W+=(p.rate+p.water-uo-p.ins)/1000*dt;M+=(p.fl*p.rate-un*uo)/1000*dt;pts.push([(i+1)*dt,W>0.5?M/W:NaN])}
  return pts;
 }
 const at=(pts,h)=>{for(let i=pts.length-1;i>=0;i--)if(pts[i][0]<=h+1e-9)return pts[i][1];return pts[0][1]};
@@ -162,7 +162,8 @@ function rateFor(p,target,hours){ // infusion rate (mL/h) that moves sodium by t
 // MODEL END
 
 const TBWF={m:0.6,f:0.5,om:0.5,of:0.45};
-const FLU={hs3:{n:'3% saline',na:513},ns:{n:'0.9% saline',na:154},rl:{n:"Ringer's lactate",na:134},half:{n:'0.45% saline',na:77},d5:{n:'5% glucose',na:0}};
+// na = Na⁺ + K⁺ per litre, the cations that count for plasma sodium
+const FLU={hs3:{n:'3% saline',na:513,c:'Na⁺ 513'},ns:{n:'0.9% saline',na:154,c:'Na⁺ 154'},pl:{n:'Plasma-Lyte 148',na:145,c:'Na⁺ 140 + K⁺ 5'},rl:{n:"Ringer's lactate",na:134,c:'Na⁺ 130 + K⁺ 4'},half:{n:'0.45% saline',na:77,c:'Na⁺ 77'},d5:{n:'5% glucose',na:0,c:'no sodium; free water once the glucose is used'}};
 const F={
  wt:{l:'Weight',u:'kg',min:30,max:150,s:1,d:0,g:'p'},na0:{l:'Plasma sodium now',u:'mmol/L',min:100,max:180,s:0.5,d:1,g:'p'},
  k:{l:'Potassium added to infusion',u:'mmol/L',min:0,max:40,s:1,d:0,g:'i',ref:'Potassium counts like sodium: 40 mmol/L in a litre raises plasma sodium as much as 40 mmol of sodium.'},
@@ -233,6 +234,8 @@ function update(){
  for(const b of $('who').children)b.setAttribute('aria-pressed',String(b.dataset.w===st.who));
  for(const b of $('risk').children)b.setAttribute('aria-pressed',String(+b.dataset.r===st.lim));
  for(const b of $('fluids').children)b.setAttribute('aria-pressed',String(b.dataset.f===st.fl));
+ const fl=FLU[st.fl];
+ $('flRef').textContent=fl.na?`${fl.n}: ${fl.c} mmol/L${st.k?`; with ${st.k} mmol/L of potassium added, ${fl.na+st.k} mmol/L of Na⁺ + K⁺`:''}.`:`${fl.n}: ${fl.c}${st.k?`; ${st.k} mmol/L of potassium added`:''}.`;
  $('wt-ref').textContent=`Total body water ${n1(p.tbw)} L (${TBWF[st.who]} × weight).`;
  let cross=null;for(const [t,v] of pts){if(Number.isFinite(v)&&(v-p.na0)*dir>lim+1e-9){cross=t;break}}
  const amp=Array.from({length:49},(_,i)=>{const h=i/2;return[h,am(p,h)]});

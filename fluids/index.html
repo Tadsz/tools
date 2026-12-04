@@ -262,7 +262,7 @@ const syncAll=()=>{[...FF,...PF].forEach(syncSlider);syncGrids()};
 for(const f of [...FF,...PF]){
  const r=$(f.id+'-r'),n=$(f.id+'-n');
  r.addEventListener('input',()=>{st[f.id]=+r.value;n.value=+(+r.value).toFixed(f.id==='V'&&vmax()<=1?2:f.d);update()});
- n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=Math.min(f.min,0)){st[f.id]=v;r.value=v;update()}});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value),max=f.id==='V'?vmax():f.max;if(Number.isFinite(v)&&v>=f.min&&v<=max){st[f.id]=v;r.value=v;update()}});
  n.addEventListener('blur',()=>syncSlider(f));
 }
 for(const [k] of CF){const e=$('c-'+k);e.addEventListener('input',()=>{const v=parseFloat(e.value);if(Number.isFinite(v)&&v>=0){st.comp={...st.comp,[k]:v};st.fluid='custom';syncSlider(FF[0]);update()}});e.addEventListener('blur',syncGrids)}

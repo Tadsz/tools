@@ -278,7 +278,7 @@ function update(){
 
  const T=[['Minute ventilation','L/min',n1(o.ve)],['Alveolar ventilation','L/min',n1(o.va)],['Series dead space (apparatus + anatomical)','mL',n0(o.aw)],['Alveolar dead space','mL',n0(o.vdA)],
   ['Dead-space fraction, Bohr–Enghoff','',n2(o.vdvt)],['PaCO₂',gU(),gP(o.pa)],['End-tidal PCO₂',gU(),gP(o.pet)],['Arterial – end-tidal gap',gU(),gP(o.gap)],['Mixed expired PCO₂',gU(),gP(o.pe)],
-  ['Bicarbonate',`mmol/L (${st.chronic?'chronic':'acute'})`,n1(o.hco3)],['pH','',bad?'—':o.pH.toFixed(2)],['Ventilatory ratio','',n2(o.vr)],['Predicted body weight','kg',n1(kg)],['Tidal volume','mL/kg PBW',n1(st.vt/kg)],['CO₂ production','mL/kg/min',n1(st.vco2/kg)]];
+  ['Bicarbonate',`mmol/L (${st.chronic?'chronic':'acute'})`,bad?'—':n1(o.hco3)],['pH','',bad?'—':o.pH.toFixed(2)],['Ventilatory ratio','',bad?'—':n2(o.vr)],['Predicted body weight','kg',n1(kg)],['Tidal volume','mL/kg PBW',n1(st.vt/kg)],['CO₂ production','mL/kg/min',n1(st.vco2/kg)]];
  $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
 }
 syncAll();update();
