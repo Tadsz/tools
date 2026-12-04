@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Sodium correction over 24 hours: infusions, free water, urine losses and a water diuresis, against the Adrogué–Madias prediction and the daily limit.">
+<title>Sodium correction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and careful: this page is about a dangerous correction.
+   IDEA: sodium follows the balance of cations and water; urine can undo or overdo any plan.
+   PICTURE: plasma sodium over 24 hours against the safe band, with the Adrogué–Madias line for comparison.
+   COLOUR and TYPE: shared tokens; red where the limit is crossed, blue for the plan; IBM Plex Sans and Serif.
+   LAYOUT: controls left (patient, infusion, intake, urine), results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b);--ok:light-dark(#e6efe4,#1d2a1c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 4.2em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+.box{border-bottom:1px solid var(--rule);padding:10px 0}
+.box summary{font-size:15px;font-weight:500;cursor:pointer;min-height:32px}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:300px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.plan{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;margin:14px 0 0}
+.plan b{font-weight:600}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Sodium correction, live</h1>
+  <p>Plasma sodium follows the body's exchangeable sodium and potassium divided by its water. This page tracks both hour by hour, from what you infuse and what the kidneys excrete, and sets the result against the 24-hour limit and the Adrogué–Madias prediction. A teaching and cross-checking aid: measure sodium often, because real patients change course.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Patient</h3>
+  <div class="chips sm" id="who"><button class="chip" data-w="m">Man</button><button class="chip" data-w="f">Woman</button><button class="chip" data-w="om">Older man</button><button class="chip" data-w="of">Older woman</button></div>
+  <div id="f-p"></div>
+  <div class="chips sm" id="risk"><button class="chip" data-r="10">Limit 10 mmol/L per 24 h</button><button class="chip" data-r="8">8: high risk of demyelination</button></div>
+  <h3>Infusion</h3>
+  <div class="chips sm" id="fluids"></div>
+  <div id="f-i"></div>
+  <h3>Other water intake</h3>
+  <div id="f-w"></div>
+  <h3>Urine and other losses</h3>
+  <div id="f-u"></div>
+  <details class="box" id="aqbox"><summary>A water diuresis later on</summary><div id="f-a"></div><p class="note">When the cause of ADH release goes away (volume restored, nausea or pain treated, drugs stopped), urine can turn dilute within hours. This is the usual route to overcorrection.</p></details>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Plasma sodium over 24 hours</h3>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Plasma sodium over 24 hours"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>this plan, with urine and losses</span><span><b class="d" style="border-color:var(--alk)"></b>Adrogué–Madias: infusion only, no losses</span><span><i style="background:var(--ok)"></i>within the 24-hour limit</span></div>
+  <div id="warn"></div>
+  <div class="plan" id="plan"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>Hour by hour</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Plasma sodium = (exchangeable Na⁺ + K⁺) ÷ total body water, the simplified Edelman relation behind the Adrogué–Madias formula. For one litre of fluid and no losses it reproduces their formula exactly: change = (infusate Na⁺ + K⁺ − plasma Na⁺) ÷ (body water + 1).</li>
+   <li>Total body water = weight × 0.6 (men), 0.5 (women, older men) or 0.45 (older women), as Adrogué and Madias suggest.</li>
+   <li>Urine removes water and its sodium plus potassium; insensible losses remove water only. Glucose in an infusion is assumed to be metabolised, leaving free water.</li>
+   <li>Hyperglycaemia, osmotically inactive sodium stores, and potassium entering cells are ignored. Mohmand and colleagues found that the Adrogué–Madias formula underestimated the rise with hypertonic saline in most patients, often because of an unrecognised water diuresis.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Sources.</b> Formulas and body water fractions: Adrogué &amp; Madias, Hyponatremia, N Engl J Med 2000 (<a href="https://doi.org/10.1056/NEJM200005253422107">doi</a>) and Hypernatremia, N Engl J Med 2000 (<a href="https://doi.org/10.1056/NEJM200005183422006">doi</a>). Physiology behind them: Edelman et al., J Clin Invest 1958 (<a href="https://doi.org/10.1172/JCI103712">doi</a>). Limits (10 mmol/L in the first 24 h, 8 per 24 h after that) and the 150 mL bolus of 3% saline for severe symptoms: Spasovski et al., European clinical practice guideline, Eur J Endocrinol 2014 (<a href="https://doi.org/10.1530/EJE-13-1020">doi</a>). Overcorrection and the formula's error: Mohmand et al., Clin J Am Soc Nephrol 2007 (<a href="https://doi.org/10.2215/CJN.00910207">doi</a>). For education and cross-checking; not a prescription.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+// p: {tbw L, na0, fl infusate Na+K mmol/L, bolus mL at t=0, rate mL/h, water mL/h, uo mL/h, unk urine Na+K, from h, uo2, unk2, ins mL/h insensible}
+function run(p,hours){
+ const dt=1/30;let W=p.tbw,M=p.na0*p.tbw;
+ const pts=[[0,p.na0]];W+=p.bolus/1000;M+=p.fl*p.bolus/1000;pts.push([0,M/W]);
+ let t=0;
+ while(t<hours-1e-9){const late=t>=p.from,uo=late?p.uo2:p.uo,un=late?p.unk2:p.unk;
+  W+=(p.rate+p.water-uo-p.ins)/1000*dt;M+=(p.fl*p.rate-un*uo)/1000*dt;t+=dt;pts.push([t,W>0.5?M/W:NaN])}
+ return pts;
+}
+const at=(pts,h)=>{for(let i=pts.length-1;i>=0;i--)if(pts[i][0]<=h+1e-9)return pts[i][1];return pts[0][1]};
+// Adrogué–Madias: infusion only, no losses
+const am=(p,h)=>{const V=(p.bolus+p.rate*h)/1000;return(p.na0*p.tbw+p.fl*V)/(p.tbw+V)};
+const amPerLitre=p=>(p.fl-p.na0)/(p.tbw+1);
+const efwc=(uo,unk,na)=>uo*(1-unk/na); // electrolyte-free water clearance, mL/h
+const fwd=p=>p.tbw*(p.na0/140-1); // free water deficit, L (hypernatraemia)
+function rateFor(p,target,hours){ // infusion rate (mL/h) that moves sodium by target in hours, or null
+ const f=r=>at(run({...p,rate:r},hours),hours)-p.na0-target;
+ let lo=0,hi=2000;if(f(lo)*f(hi)>0)return null;
+ for(let i=0;i<50;i++){const m=(lo+hi)/2;if(f(lo)*f(m)<=0)hi=m;else lo=m}return(lo+hi)/2;
+}
+// MODEL END
+
+const TBWF={m:0.6,f:0.5,om:0.5,of:0.45};
+const FLU={hs3:{n:'3% saline',na:513},ns:{n:'0.9% saline',na:154},rl:{n:"Ringer's lactate",na:134},half:{n:'0.45% saline',na:77},d5:{n:'5% glucose',na:0}};
+const F={
+ wt:{l:'Weight',u:'kg',min:30,max:150,s:1,d:0,g:'p'},na0:{l:'Plasma sodium now',u:'mmol/L',min:100,max:180,s:0.5,d:1,g:'p'},
+ k:{l:'Potassium added to infusion',u:'mmol/L',min:0,max:40,s:1,d:0,g:'i',ref:'Potassium counts like sodium: 40 mmol/L in a litre raises plasma sodium as much as 40 mmol of sodium.'},
+ bolus:{l:'Bolus at the start',u:'mL',min:0,max:500,s:10,d:0,g:'i'},rate:{l:'Infusion rate',u:'mL/h',min:0,max:500,s:5,d:0,g:'i'},
+ water:{l:'Free water (oral, enteral)',u:'mL/h',min:0,max:300,s:5,d:0,g:'w'},
+ uo:{l:'Urine output',u:'mL/h',min:0,max:600,s:5,d:0,g:'u'},unk:{l:'Urine Na⁺ + K⁺',u:'mmol/L',min:0,max:400,s:5,d:0,g:'u',ref:'Above plasma sodium, urine removes cations faster than water and lowers plasma sodium; below it, urine raises it.'},
+ ins:{l:'Insensible losses',u:'mL/h',min:0,max:150,s:5,d:0,g:'u',ref:'Skin and breath: about 30–40 mL/h, more with fever.'},
+ from:{l:'Water diuresis from hour',u:'h',min:0,max:24,s:0.5,d:1,g:'a',ref:'24 = none.'},uo2:{l:'Urine output then',u:'mL/h',min:0,max:800,s:5,d:0,g:'a'},unk2:{l:'Urine Na⁺ + K⁺ then',u:'mmol/L',min:0,max:400,s:5,d:0,g:'a'},
+};
+const PRE={
+ severe:{n:'Severe symptoms, Na 118',w:'f',r:8,fl:'hs3',v:{wt:60,na0:118,k:0,bolus:150,rate:0,water:0,uo:40,unk:150,ins:35,from:24,uo2:300,unk2:30}},
+ siadh:{n:'SIADH, Na 124',w:'m',r:10,fl:'hs3',v:{wt:75,na0:124,k:0,bolus:0,rate:25,water:20,uo:50,unk:280,ins:35,from:24,uo2:300,unk2:30}},
+ hypo:{n:'Volume depletion, Na 120',w:'of',r:8,fl:'ns',v:{wt:55,na0:120,k:20,bolus:0,rate:100,water:0,uo:30,unk:20,ins:35,from:6,uo2:250,unk2:25}},
+ hyper:{n:'Hypernatraemia, Na 162',w:'om',r:10,fl:'d5',v:{wt:70,na0:162,k:0,bolus:0,rate:100,water:50,uo:60,unk:80,ins:50,from:24,uo2:300,unk2:30}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'severe',who:'f',lim:8,fl:'hs3',...PRE.severe.v};
+try{const s=JSON.parse(localStorage.getItem('sodium-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(TBWF[s.who])st.who=s.who;if(s.lim===8||s.lim===10)st.lim=s.lim;if(FLU[s.fl])st.fl=s.fl;if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('sodium-1',JSON.stringify(st))}catch(e){}};
+const P=()=>({tbw:st.wt*TBWF[st.who],na0:st.na0,fl:FLU[st.fl].na+st.k,bolus:st.bolus,rate:st.rate,water:st.water,uo:st.uo,unk:st.unk,from:st.from,uo2:st.uo2,unk2:st.unk2,ins:st.ins});
+
+for(const g of ['p','i','w','u','a'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+$('fluids').innerHTML=Object.entries(FLU).map(([k,f])=>`<button class="chip" data-f="${k}">${f.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=st[k];const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=+r.value;n.value=+(+r.value).toFixed(f.d);st.pre='custom';update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=v;st.pre='custom';update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRE[b.dataset.p];st.pre=b.dataset.p;Object.assign(st,p.v);st.who=p.w;st.lim=p.r;st.fl=p.fl;$('aqbox').open=st.from<24;syncAll();update()});
+$('who').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;st.who=b.dataset.w;st.pre='custom';update()});
+$('risk').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;st.lim=+b.dataset.r;update()});
+$('fluids').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;st.fl=b.dataset.f;st.pre='custom';update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+
+let CH=null;
+function draw(){
+ const fig=$('fig'),svg=$('chart');if(!CH)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=44,R=12,T=10,B=30,{pts,amp,na0,lim,dir}=CH;
+ const vals=pts.map(p=>p[1]).filter(Number.isFinite).concat(amp.map(p=>p[1]),[na0+dir*lim,na0]);
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(2,(hi-lo)*0.12);lo=Math.floor(lo-pad);hi=Math.ceil(hi+pad);
+ const x=t=>L+(W-L-R)*t/24,y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+ let s='';
+ const a=Math.min(na0,na0+dir*lim),b=Math.max(na0,na0+dir*lim);
+ s+=`<rect x="${L}" y="${y(b)}" width="${W-L-R}" height="${y(a)-y(b)}" fill="var(--ok)"/>`;
+ for(const t of ticks(lo,hi,5))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t}</text>`;
+ for(const t of [0,4,8,12,16,20,24])s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${t} h</text>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y(na0+dir*lim)}" y2="${y(na0+dir*lim)}" stroke="var(--acid)" stroke-dasharray="5 4"/><text x="${W-R}" y="${y(na0+dir*lim)+(dir>0?-5:14)}" text-anchor="end" font-size="11" fill="var(--acid)">${dir>0?'+':'−'}${lim} mmol/L</text>`;
+ if(CH.from<24)s+=`<line x1="${x(CH.from)}" x2="${x(CH.from)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${x(CH.from)+4}" y="${T+12}" font-size="11" fill="var(--mute)">water diuresis</text>`;
+ s+=`<polyline fill="none" stroke="var(--alk)" stroke-width="2" stroke-dasharray="6 4" points="${amp.map(([t,v])=>x(t).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`;
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.8" stroke-linejoin="round" points="${pts.filter((p,i)=>i%3===0||i<3).filter(p=>Number.isFinite(p[1])).map(([t,v])=>x(t).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`;
+ if(CH.cross!=null)s+=`<circle cx="${x(CH.cross)}" cy="${y(na0+dir*lim)}" r="6" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`;
+ s+=`<text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">plasma sodium, mmol/L</text>`;
+ svg.innerHTML=s;
+}
+new ResizeObserver(draw).observe($('fig'));
+
+function update(){
+ save();
+ const p=P(),pts=run(p,24),na24=at(pts,24),d24=na24-p.na0,dir=p.na0<140?1:-1,lim=dir>0?st.lim:10;
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ for(const b of $('who').children)b.setAttribute('aria-pressed',String(b.dataset.w===st.who));
+ for(const b of $('risk').children)b.setAttribute('aria-pressed',String(+b.dataset.r===st.lim));
+ for(const b of $('fluids').children)b.setAttribute('aria-pressed',String(b.dataset.f===st.fl));
+ $('wt-ref').textContent=`Total body water ${n1(p.tbw)} L (${TBWF[st.who]} × weight).`;
+ let cross=null;for(const [t,v] of pts){if(Number.isFinite(v)&&(v-p.na0)*dir>lim+1e-9){cross=t;break}}
+ const amp=Array.from({length:49},(_,i)=>{const h=i/2;return[h,am(p,h)]});
+ CH={pts,amp,na0:p.na0,lim,dir,cross,from:st.from};draw();
+
+ const perL=amPerLitre(p),cw=efwc(st.uo,st.unk,p.na0);
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(Number.isFinite(na24)?n1(na24):'—','Na⁺ at 24 h')+cell(sgn(d24,1),'Change, mmol/L',d24*dir>lim)+cell(n1(at(pts,6)),'Na⁺ at 6 h')+cell(sgn(perL,1),'Per litre (A–M)')+cell(cross!=null?n1(cross)+' h':'—','Limit crossed',cross!=null);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const vd=$('verdict'),over=d24*dir>lim,wrong=d24*dir<-0.5;
+ vd.className='verdict'+(over||wrong?' a':'');
+ vd.innerHTML=over?`Overcorrection: ${sgn(d24,1)} mmol/L in 24 hours, past the ${lim} mmol/L limit at ${n1(cross)} h`:wrong?`Sodium moves the wrong way: ${sgn(d24,1)} mmol/L in 24 hours`:`${sgn(d24,1)} mmol/L in 24 hours, within the ${lim} mmol/L limit`;
+ vd.innerHTML+=`<small>From ${n1(p.na0)} to ${n1(na24)} mmol/L; the Adrogué–Madias formula, which ignores urine and other losses, predicts ${n1(am(p,24))}.</small>`;
+
+ const w=[];
+ if(p.na0<125&&st.fl==='d5'&&st.rate>0)w.push('Free water (5% glucose) in hyponatraemia lowers sodium further.');
+ if(FLU[st.fl].na+st.k<p.na0&&dir>0&&st.rate>0)w.push(`The infusion (${n0(FLU[st.fl].na+st.k)} mmol/L of Na⁺ + K⁺) is less concentrated than plasma: on its own it cannot raise sodium.`);
+ if(st.unk>p.na0&&st.uo>0&&dir>0)w.push(`Urine Na⁺ + K⁺ (${n0(st.unk)}) exceeds plasma sodium: urine is removing cations faster than water, so it lowers plasma sodium. This is why isotonic saline can worsen SIADH.`);
+ if(st.from<24&&efwc(st.uo2,st.unk2,p.na0)>100&&dir>0)w.push(`From hour ${n1(st.from)} the kidneys clear ${n0(efwc(st.uo2,st.unk2,p.na0))} mL/h of free water. Stopping hypertonic fluid is not enough then; giving water or desmopressin is how overcorrection is usually prevented or reversed.`);
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ // Plan: rate for a chosen change, with the current urine and losses
+ const goal=dir>0?Math.min(6,st.lim-1):-8,r=rateFor(p,goal,24),f0=at(run({...p,rate:0},24),24)-p.na0;
+ let plan=`<b>To move sodium by ${sgn(goal,0)} mmol/L in 24 hours</b> with ${FLU[st.fl].n}${st.k?` + ${st.k} mmol/L K⁺`:''}, the current bolus, intake and losses: `;
+ if(r!=null)plan+=`about <b>${n0(r)} mL/h</b>${st.bolus?` after the ${n0(st.bolus)} mL bolus`:''}.`;
+ else if((goal-f0)*dir<0)plan+=`no infusion rate will do: even with none, sodium would move ${sgn(f0,1)} mmol/L from the bolus, intake and urine alone. Only free water, or less urine water loss, can hold it back.`;
+ else plan+=`not reachable with this fluid at any rate up to 2000 mL/h; a ${dir>0?'more concentrated':'more dilute'} fluid is needed.`;
+ if(dir<0)plan+=` Free water deficit to 140 mmol/L: ${n1(fwd(p))} L.`;
+ $('plan').innerHTML=plan+` <span class="note">Recheck sodium every 2–4 hours: urine can change faster than any plan.</span>`;
+
+ let s1=`Body water is ${n1(p.tbw)} L. By Adrogué and Madias, each litre of ${FLU[st.fl].n}${st.k?` with ${st.k} mmol/L potassium`:''} changes plasma sodium by ${sgn(perL,1)} mmol/L${st.bolus?`; the ${n0(st.bolus)} mL bolus alone gives ${sgn(at(pts,0.0001)-p.na0,1)}`:''}.`;
+ let s2=`Urine at ${n0(st.uo)} mL/h with ${n0(st.unk)} mmol/L of Na⁺ + K⁺ ${cw>=0?`clears ${n0(cw)} mL/h of electrolyte-free water, which raises sodium`:`returns the equivalent of ${n0(-cw)} mL/h of free water to the body, which lowers sodium`}. Insensible losses take ${n0(st.ins)} mL/h of pure water.`;
+ if(st.from<24)s2+=` From hour ${n1(st.from)} the urine turns to ${n0(st.uo2)} mL/h at ${n0(st.unk2)} mmol/L: free water clearance ${n0(efwc(st.uo2,st.unk2,p.na0))} mL/h.`;
+ const s3=Math.abs(na24-am(p,24))>2?`That is why the curve departs from the Adrogué–Madias line by ${n1(Math.abs(na24-am(p,24)))} mmol/L at 24 hours: the formula only knows about the infusion. Mohmand and colleagues found it underestimated the rise in three quarters of patients given hypertonic saline.`:`Here urine and losses roughly balance, so the curve stays close to the Adrogué–Madias line.`;
+ $('story').innerHTML=`<p>${s1}</p><p>${s2}</p><p>${s3}</p>`;
+
+ const hrs=[0,1,2,4,6,8,12,16,20,24];
+ $('tbl').innerHTML='<thead><tr><th>Hour</th><th>Plasma Na⁺</th><th>Change</th><th>Adrogué–Madias</th></tr></thead><tbody>'+hrs.map(h=>{const v=h===0?at(pts,0.0001):at(pts,h);return `<tr><td>${h===0&&st.bolus?'0 (after bolus)':h}</td><td>${n1(v)}</td><td>${sgn(v-p.na0,1)}</td><td>${n1(am(p,h))}</td></tr>`}).join('')+'</tbody>';
+}
+$('aqbox').open=st.from<24;
+syncAll();update();
+}
+</script>
+</body>
+</html>

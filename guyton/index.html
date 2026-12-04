@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Guyton's venous return and cardiac function curves, live: blood volume, venous tone, resistance, contractility and PEEP set cardiac output and right atrial pressure.">
+<title>Venous return and cardiac output</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: the heart can only pump what returns to it; output sits where two curves cross.
+   PICTURE: Guyton's diagram, venous return against cardiac function, with a fluid challenge drawn in.
+   COLOUR and TYPE: shared tokens; blue venous return, ink heart, red for falling output; IBM Plex Sans and Serif.
+   LAYOUT: controls left (veins, heart, arteries, interventions), live results right; phones stack. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{border:1px solid var(--ink);background:var(--bg);border-radius:8px;padding:7px 12px;font-size:14px;min-height:38px;cursor:pointer}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 5.2em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0}
+.fig{position:relative;height:340px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:11em minmax(0,1fr) 5.2em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.key b.o{border-top-style:dotted;border-top-width:3px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br{grid-template-columns:8em minmax(0,1fr) 4.6em}.br .l{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}.fig{height:300px}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Venous return and cardiac output, live</h1>
+  <p>Guyton's view of the circulation: blood returns to the heart down the gradient from mean systemic filling pressure to right atrial pressure, and the heart pumps out what comes back. Cardiac output and right atrial pressure settle where the venous return curve crosses the cardiac function curve.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Give or take</h3>
+  <div class="acts" id="acts"><button class="btn" data-a="fluid">+500 mL fluid</button><button class="btn" data-a="bleed">−500 mL blood</button><button class="btn" data-a="ne">Noradrenaline</button><button class="btn" data-a="dob">Dobutamine</button></div>
+  <p class="note" id="actNote">Each button moves the sliders below, so you can see what it changed.</p>
+  <h3>Veins</h3><div id="f-v"></div>
+  <h3>Heart</h3><div id="f-h"></div>
+  <h3>Arteries and chest</h3><div id="f-a"></div>
+  <div class="row"><button class="btn" id="keep">Keep these curves for comparison</button><span class="note" id="keepNote"></span></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Guyton's diagram: flow against right atrial pressure</h3>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Venous return and cardiac function curves"></svg></div>
+  <div class="key"><span><b style="border-color:var(--alk)"></b>venous return</span><span><b style="border-color:var(--ink)"></b>cardiac function</span><span><b class="o" style="border-color:var(--alk)"></b>after a 250 mL challenge</span><span><b class="d" style="border-color:var(--mute)"></b>kept curves</span></div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>What each change does</h2>
+  <div class="two">
+   <div><h3 style="margin-top:0">Cardiac output, L/min</h3><div class="bars" id="sCO"></div></div>
+   <div><h3 style="margin-top:0">Right atrial pressure, mmHg</h3><div class="bars" id="sRA"></div></div>
+  </div>
+  <p class="note">One change at a time from the current state.</p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>One systemic compartment: mean systemic filling pressure = stressed volume ÷ compliance, where stressed volume = blood volume − unstressed volume. Venous tone moves blood between the two; noradrenaline is modelled as venoconstriction (unstressed volume −300 mL) plus 30% more arterial resistance.</li>
+   <li>Venous return = (filling pressure − right atrial pressure) ÷ resistance to venous return. Below a right atrial pressure of 0 the great veins collapse and return stops rising.</li>
+   <li>The heart is a single ventricle: an exponential end-diastolic pressure–volume curve sets the filling volume for a given transmural pressure, and stroke volume = Ees × (EDV − V₀)/(Ees + Ea), with Ea ≈ arterial resistance × heart rate (Sunagawa). Right and left hearts are lumped together, and the pulmonary circulation is ignored.</li>
+   <li>Right atrial pressure = transmural filling pressure + juxtacardiac pressure. Positive-pressure ventilation and PEEP raise juxtacardiac pressure, so the measured pressure rises while true filling falls.</li>
+   <li>Everything is a steady state; reflexes are not modelled, so a bleed lowers output without the tachycardia and vasoconstriction that would follow unless you add them.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> Venous return and cardiac function curves as described by Guyton, Physiol Rev 1955 (<a href="https://doi.org/10.1152/physrev.1955.35.1.123">doi</a>); stroke volume from ventricular and arterial elastance, Sunagawa et al., Am J Physiol 1983 (<a href="https://doi.org/10.1152/ajpheart.1983.245.5.H773">doi</a>).</p>
+ <p><b>Sources for the numbers.</b> In ventilated patients after cardiac surgery, mean systemic filling pressure 18.8 ± 4.5 mmHg, compliance 0.98 mL/mmHg/kg and stressed volume 1677 mL, with filling pressure rising to 29.1 mmHg after 500 mL of colloid: Maas et al., Crit Care Med 2009 (<a href="https://doi.org/10.1097/CCM.0b013e3181961481">doi</a>). Noradrenaline raises filling pressure and venous return in septic shock: Persichini et al., Crit Care Med 2012 (<a href="https://doi.org/10.1097/CCM.0b013e318260c6c3">doi</a>). Stressed volume is about 30% of blood volume: Magder, Crit Care 2016 (<a href="https://doi.org/10.1186/s13054-016-1438-7">doi</a>). For education.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const V0=10,BETA=0.04,A0=0.05; // mL; /mL; mmHg
+// c: {vol mL, vu mL unstressed, csys mL/mmHg, rvr mmHg·min/L, svr mmHg·min/L, hr /min, ees mmHg/mL, stiff ×, pjc mmHg juxtacardiac}
+function heart(c,EDV){const ptm=A0*c.stiff*(Math.exp(BETA*(EDV-V0))-1),ea=c.svr*c.hr/1000,sv=c.ees*(EDV-V0)/(c.ees+ea);return{EDV,ptm,pra:ptm+c.pjc,ea,sv,co:c.hr*sv/1000}}
+const pmsfOf=c=>(c.vol-c.vu)/c.csys;
+const vr=(c,pra)=>Math.max(0,(pmsfOf(c)-Math.max(pra,0))/c.rvr); // great veins collapse below 0 mmHg
+function circ(c){
+ let lo=V0+1e-6,hi=V0+400;
+ for(let i=0;i<90;i++){const m=(lo+hi)/2,h=heart(c,m);if(h.co<vr(c,h.pra))lo=m;else hi=m}
+ const h=heart(c,(lo+hi)/2),pmsf=pmsfOf(c);
+ return{...h,pmsf,vs:c.vol-c.vu,map:h.co*c.svr+h.pra,ef:h.sv/h.EDV,vrmax:Math.max(pmsf,0)/c.rvr};
+}
+// MODEL END
+
+const F={
+ vol:{l:'Blood volume',u:'mL',min:3000,max:8000,s:50,d:0,g:'v'},
+ vu:{l:'Unstressed volume',u:'mL',min:2000,max:5500,s:50,d:0,g:'v',ref:'Blood that fills the veins without stretching them. Venoconstriction lowers it, recruiting blood into the stressed volume.'},
+ csys:{l:'Vascular compliance',u:'mL/mmHg',min:30,max:200,s:1,d:0,g:'v',ref:'About 1 mL/mmHg per kg in ventilated patients (Maas).'},
+ rvr:{l:'Resistance to venous return',u:'mmHg·min/L',min:0.5,max:6,s:0.05,d:2,g:'v'},
+ ees:{l:'Contractility, Ees',u:'mmHg/mL',min:0.3,max:4,s:0.05,d:2,g:'h'},
+ hr:{l:'Heart rate',u:'/min',min:40,max:160,s:1,d:0,g:'h'},
+ stiff:{l:'Diastolic stiffness',u:'× normal',min:0.5,max:4,s:0.05,d:2,g:'h'},
+ svr:{l:'Systemic vascular resistance',u:'dyn·s/cm⁵',min:300,max:3000,s:10,d:0,g:'a'},
+ pjc:{l:'Juxtacardiac pressure',u:'mmHg',min:0,max:15,s:0.5,d:1,g:'a',ref:'Pressure around the heart. Positive-pressure ventilation and PEEP raise it; tamponade raises it a lot.'},
+};
+const PRE={
+ normal:{n:'Normal',v:{vol:5000,vu:3600,csys:75,rvr:2.4,svr:1360,hr:70,ees:2,stiff:1,pjc:0}},
+ bleed:{n:'Haemorrhage',v:{vol:4000,vu:3300,csys:75,rvr:2.4,svr:1920,hr:105,ees:2,stiff:1,pjc:0}},
+ sepsis:{n:'Septic shock',v:{vol:5500,vu:4300,csys:75,rvr:2.4,svr:720,hr:110,ees:1.8,stiff:1,pjc:0}},
+ hf:{n:'Heart failure',v:{vol:5800,vu:3600,csys:75,rvr:2.4,svr:1760,hr:90,ees:0.8,stiff:1.5,pjc:0}},
+ peep:{n:'Ventilated with PEEP',v:{vol:5000,vu:3600,csys:75,rvr:2.4,svr:1360,hr:70,ees:2,stiff:1,pjc:6}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'normal',...PRE.normal.v};let kept=null;
+try{const s=JSON.parse(localStorage.getItem('guyton-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;
+ const k=s.kept;if(k&&typeof k==='object'&&Object.keys(F).every(x=>Number.isFinite(k[x])))kept=Object.fromEntries([...Object.keys(F).map(x=>[x,k[x]]),['label',String(k.label||'kept').slice(0,40)]]);}}catch(e){}
+const save=()=>{try{localStorage.setItem('guyton-1',JSON.stringify({...st,kept}))}catch(e){}};
+const cOf=s=>({vol:s.vol,vu:s.vu,csys:s.csys,rvr:s.rvr,svr:s.svr/80,hr:s.hr,ees:s.ees,stiff:s.stiff,pjc:s.pjc});
+
+for(const g of ['v','h','a'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=st[k];const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+const clamp=(k,v)=>Math.min(F[k].max,Math.max(F[k].min,v));
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=+r.value;n.value=+(+r.value).toFixed(f.d);st.pre='custom';update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=v;st.pre='custom';update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);$('actNote').textContent='Each button moves the sliders below, so you can see what it changed.';syncAll();update()});
+const ACT={fluid:['+500 mL fluid: blood volume +500 mL.',()=>{st.vol=clamp('vol',st.vol+500)}],bleed:['−500 mL blood: blood volume −500 mL.',()=>{st.vol=clamp('vol',st.vol-500)}],
+ ne:['Noradrenaline: unstressed volume −300 mL (venoconstriction) and vascular resistance +30%.',()=>{st.vu=clamp('vu',st.vu-300);st.svr=clamp('svr',st.svr*1.3)}],
+ dob:['Dobutamine: contractility +40%, heart rate +15, vascular resistance −15%.',()=>{st.ees=clamp('ees',st.ees*1.4);st.hr=clamp('hr',st.hr+15);st.svr=clamp('svr',st.svr*0.85)}]};
+$('acts').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=ACT[b.dataset.a];a[1]();st.pre='custom';$('actNote').textContent=a[0];syncAll();update()});
+$('keep').addEventListener('click',()=>{kept={...st,label:st.pre==='custom'?'custom':PRE[st.pre].n};update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+
+let CH=null;
+const cfc=c=>{const p=[];for(let v=V0+1;v<=V0+330;v+=3){const h=heart(c,v);p.push([h.pra,h.co])}return p};
+const vrc=(c,x0,x1)=>{const pm=pmsfOf(c);return pm<=0?[[x0,0],[x1,0]]:[[x0,vr(c,x0)],[0,vr(c,0)],[pm,0],[Math.max(pm,x1),0]]};
+function draw(){
+ const fig=$('fig'),svg=$('chart');if(!CH)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=44,R=12,T=10,B=30,x0=-4,x1=CH.xmax,ym=CH.ymax;
+ const x=v=>L+(W-L-R)*(v-x0)/(x1-x0),y=v=>T+(H-T-B)*(1-Math.max(0,Math.min(v,ym*1.02))/ym);
+ const poly=(pts,c,w,d)=>`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} stroke-linejoin="round" points="${pts.filter(p=>p[0]>=x0-1&&p[0]<=x1+1).map(([a,b])=>x(Math.max(x0,Math.min(a,x1))).toFixed(1)+','+y(b).toFixed(1)).join(' ')}"/>`;
+ let s='';
+ for(const t of ticks(0,ym,5))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ for(const t of ticks(x0,x1,7))s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ s+=`<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/>`;
+ if(CH.k){s+=poly(CH.k.vr,'var(--mute)',1.5,'5 4')+poly(CH.k.cf,'var(--mute)',1.5,'5 4')}
+ s+=poly(CH.fvr,'var(--alk)',2,'2 4')+poly(CH.vr,'var(--alk)',2.6)+poly(CH.cf,'var(--ink)',2.6);
+ s+=`<circle cx="${x(CH.f.pra)}" cy="${y(CH.f.co)}" r="4" fill="var(--alk)"/>`;
+ s+=`<circle cx="${x(CH.o.pra)}" cy="${y(CH.o.co)}" r="6.5" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`;
+ if(CH.o.pmsf>x0&&CH.o.pmsf<x1)s+=`<text x="${x(CH.o.pmsf)}" y="${y(0)-8}" text-anchor="middle" font-size="11" fill="var(--alk)">Pmsf</text>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">right atrial pressure, mmHg</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">flow, L/min</text>`;
+ svg.innerHTML=s;
+}
+new ResizeObserver(draw).observe($('fig'));
+
+function update(){
+ save();
+ const c=cOf(st),o=circ(c),f=circ({...c,vol:c.vol+250}),dCO=(f.co/o.co-1)*100;
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ $('vol-ref').textContent=`Stressed volume ${n0(o.vs)} mL (${n0(o.vs/st.vol*100)}% of blood volume); filling pressure ${n1(o.pmsf)} mmHg.`;
+ $('svr-ref').textContent=`${n1(st.svr/80)} mmHg·min/L.`;
+ $('keepNote').textContent=kept?`Kept: ${kept.label}`:'';
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(n1(o.co),'Output, L/min',o.co<3.5)+cell(n1(o.pra),'RA pressure')+cell(n0(o.map),'MAP, mmHg',o.map<65)+cell(n1(o.pmsf),'Filling pressure')+cell(sgn(dCO,0)+'%','250 mL test');
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const resp=dCO>=10;
+ const vd=$('verdict');vd.className='verdict'+(o.co<3.5||o.map<65?' a':'');
+ vd.innerHTML=`Output ${n1(o.co)} L/min at a right atrial pressure of ${n1(o.pra)} mmHg<small>A 250 mL fluid challenge would ${dCO>=0.5?'raise':'change'} output by ${sgn(dCO,0)}%: ${resp?'fluid responsive by the usual 10% threshold':'not fluid responsive by the usual 10% threshold'}.</small>`;
+
+ const xmax=Math.max(20,Math.ceil((Math.max(o.pmsf,f.pmsf,kept?pmsfOf(cOf(kept)):0)+2)/5)*5),ymax=Math.max(8,Math.ceil(Math.max(o.co,f.co,o.vrmax*0.6,kept?circ(cOf(kept)).co:0)*1.5/2)*2);
+ CH={o,f,xmax,ymax,vr:vrc(c,-4,xmax),fvr:vrc({...c,vol:c.vol+250},-4,xmax),cf:cfc(c),k:kept?{vr:vrc(cOf(kept),-4,xmax),cf:cfc(cOf(kept))}:null};draw();
+
+ const w=[];if(o.pmsf<=0)w.push('Blood volume is below the unstressed volume: there is no stressed volume, so no filling pressure and no venous return.');else if(o.pmsf<=st.pjc+1)w.push('Filling pressure is barely above the pressure around the heart: almost nothing returns.');
+ if(o.map<65)w.push(`Mean arterial pressure is ${n0(o.map)} mmHg.`);
+ if(o.pra>15&&!resp)w.push('High right atrial pressure with no response to fluid: more fluid would mainly raise venous pressure and oedema.');
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ let p1=`Of ${n0(st.vol)} mL of blood, ${n0(o.vs)} mL stretches the vessel walls and creates a mean systemic filling pressure of <b>${n1(o.pmsf)} mmHg</b>. Blood returns down the gradient to the right atrium at ${n1(o.pra)} mmHg, against a resistance of ${n2(st.rvr)} mmHg·min/L: <b>${n1(o.co)} L/min</b>, which is exactly what the heart pumps out at a filling volume of ${n0(o.EDV)} mL.`;
+ let p2=resp?`The operating point is on the steep part of the cardiac function curve, so 250 mL, which raises the filling pressure by ${n1(250/st.csys)} mmHg, increases output by ${n0(dCO)}% while right atrial pressure rises only ${n1(f.pra-o.pra)} mmHg.`:
+  `The operating point is on the flat part of the cardiac function curve: 250 mL raises the filling pressure by ${n1(250/st.csys)} mmHg, but output rises only ${n1(dCO)}% while right atrial pressure climbs ${n1(f.pra-o.pra)} mmHg. Venous pressure, not flow, is what more fluid would buy here.`;
+ if(st.pjc>0)p2+=` The pressure around the heart (${n1(st.pjc)} mmHg) is part of the measured right atrial pressure; the true distending pressure is only ${n1(o.ptm)} mmHg.`;
+ const p3=`Output can rise in only two ways: return more blood (higher filling pressure from volume or venoconstriction, or lower resistance to venous return), or let the heart empty the atrium better (contractility, rate, lower afterload), which shifts the operating point left along the venous return curve.`;
+ $('story').innerHTML=`<p>${p1}</p><p>${p2}</p><p>${p3}</p>`;
+
+ const tries=[['Fluid +250 mL',{vol:st.vol+250}],['Blood −500 mL',{vol:st.vol-500}],['Venoconstriction',{vu:st.vu-300}],['Resistance +25%',{svr:st.svr*1.25}],['Contractility +25%',{ees:st.ees*1.25}],['Heart rate +15',{hr:st.hr+15}],['Juxtacardiac +5',{pjc:st.pjc+5}]];
+ const RS=tries.map(([l,ch])=>{const q=circ(cOf({...st,...ch}));return[l,q.co-o.co,q.pra-o.pra]});
+ const bars=(i,el,dp)=>{const lim=Math.max(...RS.map(r=>Math.abs(r[i])),0.1);el.innerHTML=RS.map(r=>{const v=r[i],w=Math.min(Math.abs(v)/lim,1)*50,cl=i===1?(v<0?'var(--acid)':'var(--alk)'):'var(--grey)';return `<div class="br"><span class="l">${r[0]}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${cl}"></i></div><span class="v">${sgn(v,dp)}</span></div>`}).join('')};
+ bars(1,$('sCO'),2);bars(2,$('sRA'),1);
+
+ const T=[['Mean systemic filling pressure','mmHg',n1(o.pmsf)],['Stressed volume','mL',n0(o.vs)],['Maximum venous return (RAP ≤ 0)','L/min',n1(o.vrmax)],['Right atrial pressure','mmHg',n1(o.pra)],['Transmural filling pressure','mmHg',n1(o.ptm)],
+  ['Cardiac output','L/min',n2(o.co)],['Stroke volume','mL',n0(o.sv)],['End-diastolic volume','mL',n0(o.EDV)],['Ejection fraction','%',n0(o.ef*100)],['Ea (resistance × rate)','mmHg/mL',n2(o.ea)],
+  ['Mean arterial pressure','mmHg',n0(o.map)],['After 250 mL: output','L/min',`${n2(f.co)} (${sgn(dCO,1)}%)`],['After 250 mL: RA pressure','mmHg',`${n1(f.pra)} (${sgn(f.pra-o.pra,1)})`]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

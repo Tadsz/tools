@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="One blood gas read three ways: bicarbonate and anion gap, partitioned base excess, and Stewart's strong ion difference, side by side and live.">
+<title>One blood gas, three views</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the acid-base page.
+   IDEA: one chemistry, three bookkeeping systems; each makes a different part visible.
+   PICTURE: three numbered sections, each ending in the same question: how many unmeasured anions are there?
+   COLOUR and TYPE: shared tokens: red acidifying, blue alkalinising, orange for lactate; IBM Plex Sans and Serif.
+   LAYOUT: controls left, the three views stacked on the right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:30px 0 8px}
+h2 .n{display:inline-block;width:1.6em;height:1.6em;border-radius:50%;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.6em;text-align:center;margin-right:8px;vertical-align:2px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.units{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin:6px 0 0}
+.ug{display:flex;align-items:center;gap:8px}.ug .chips{margin:0}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 4.2em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+.box{border-bottom:1px solid var(--rule);padding:10px 0}
+.box summary{font-size:15px;font-weight:500;cursor:pointer;min-height:32px}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}.verdict.k{color:var(--alk)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.view{border-top:1px solid var(--rule);margin-top:26px}
+.say{font-size:16px;margin:4px 0 10px}
+.say b{font-weight:600}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:11em minmax(0,1fr) 4.6em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.br.big .tr{height:26px}.br.big .l{font-weight:600}
+.axis{display:grid;grid-template-columns:11em minmax(0,1fr) 4.6em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0}
+.kv div{border:1px solid var(--rule);border-radius:10px;padding:8px 10px}
+.kv b{display:block;font-size:18px;font-weight:600}
+.kv span{font-size:12.5px;color:var(--mute)}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:8em minmax(0,1fr) 4em}.br .l{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>One blood gas, three views</h1>
+  <p>The same sample read three ways: bicarbonate with the anion gap, base excess split into its parts, and Stewart's strong ion difference and weak acids. They describe one chemistry; what differs is what each makes visible, and what each can hide.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <div class="units"><span class="ug"><span>PCO₂</span><div class="chips sm" id="pu"><button class="chip" data-u="0">mmHg</button><button class="chip" data-u="1">kPa</button></div></span>
+   <span class="ug"><span>Albumin</span><div class="chips sm" id="au"><button class="chip" data-u="0">g/L</button><button class="chip" data-u="1">g/dL</button></div></span></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Blood gas</h3>
+  <div id="gfields"></div>
+  <div class="ref" style="margin-top:8px">If there is a respiratory disorder, it has lasted</div>
+  <div class="chips sm" id="chron"><button class="chip" data-c="0">Hours (acute)</button><button class="chip" data-c="1">Days (chronic)</button></div>
+  <h3>Electrolytes</h3>
+  <div id="efields"></div>
+  <details class="box"><summary>Calcium and magnesium (Stewart only)</summary><div id="xfields"></div><p class="note">Total concentrations, in mmol/L, as on the acid-base page.</p></details>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <div id="warn"></div>
+
+  <div class="view">
+   <h2><span class="n">1</span>Bicarbonate and anion gap</h2>
+   <p class="say" id="v1"></p>
+   <div class="kv" id="kv1"></div>
+   <p class="note" id="n1"></p>
+  </div>
+
+  <div class="view">
+   <h2><span class="n">2</span>Base excess, partitioned</h2>
+   <p class="say" id="v2"></p>
+   <div class="bars" id="be"></div>
+   <div class="axis"><span></span><div id="beAxis"></div><span></span></div>
+   <div class="key"><span><i style="background:var(--acid)"></i>acidifying</span><span><i style="background:var(--alk)"></i>alkalinising</span><span>mEq/L of base excess; the parts add up to the standard base excess</span></div>
+   <p class="note" id="n2" style="margin-top:8px"></p>
+  </div>
+
+  <div class="view">
+   <h2><span class="n">3</span>Stewart</h2>
+   <p class="say" id="v3"></p>
+   <div class="bars" id="sw"></div>
+   <div class="axis"><span></span><div id="swAxis"></div><span></span></div>
+   <div class="key"><span>change in pH from the reference, split by Stewart's three independent variables, as on the acid-base page</span></div>
+   <div class="kv" id="kv3"></div>
+  </div>
+
+  <div class="view">
+   <h2>Unmeasured anions, three ways</h2>
+   <p class="note" style="margin-top:0">Each view has its own estimate of anions the analyser does not report, lactate included, as an excess over normal (mEq/L).</p>
+   <div class="bars" id="ua"></div>
+   <div class="axis"><span></span><div id="uaAxis"></div><span></span></div>
+   <div class="txt" id="story"></div>
+  </div>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions and normal values</summary><ul>
+   <li>Bicarbonate is calculated from pH and PCO₂ (pK 6.1, solubility 0.0307), as blood gas analysers do. Standard base excess from the Van Slyke equation.</li>
+   <li>Each approach comes with its own normal values, and this page keeps the published ones: an anion gap (Na⁺ − Cl⁻ − HCO₃⁻) of 12, albumin correction to 44 g/L (Figge), Story's constants 38 and 42 g/L for the base excess parts, and the acid-base page's reference blood (pH 7.422, PCO₂ 38 mmHg, Na⁺ 142, Cl⁻ 106, albumin 44 g/L) for Stewart. On a normal sample they can disagree by about 2 mEq/L, which is within the noise of the measurements.</li>
+   <li>Expected compensation uses the published averages with a ±2 margin. Real patients scatter more widely, and the delta ratio in particular varies a great deal between patients with the same disorder (Rastegar).</li>
+   <li>The lactate part of base excess is counted above a normal 1 mmol/L. Phosphate is not partitioned separately in the base excess view.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>View 1.</b> Compensation: Winter's formula for metabolic acidosis (Albert, Dell &amp; Winters, Ann Intern Med 1967, <a href="https://doi.org/10.7326/0003-4819-66-2-312">doi</a>); the other rules from Adrogué &amp; Madias, J Am Soc Nephrol 2010 (<a href="https://doi.org/10.1681/ASN.2009121211">doi</a>); overview in Berend, de Vries &amp; Gans, N Engl J Med 2014 (<a href="https://doi.org/10.1056/NEJMra1003327">doi</a>). Albumin-corrected anion gap: Figge et al., Crit Care Med 1998 (<a href="https://doi.org/10.1097/00003246-199811000-00019">doi</a>). Delta ratio and its limits: Rastegar, J Am Soc Nephrol 2007 (<a href="https://doi.org/10.1681/ASN.2006121408">doi</a>).</p>
+ <p><b>View 2.</b> Simplified Fencl–Stewart partition: Story, Morimatsu &amp; Bellomo, Br J Anaesth 2004 (<a href="https://doi.org/10.1093/bja/aeh018">doi</a>), after Fencl et al., Am J Respir Crit Care Med 2000 (<a href="https://doi.org/10.1164/ajrccm.162.6.9904099">doi</a>). Compensation in base-excess terms: Schlichtig, Grogono &amp; Severinghaus, Crit Care Med 1998 (<a href="https://doi.org/10.1097/00003246-199807000-00015">doi</a>).</p>
+ <p><b>View 3.</b> The acid-base page's Stewart model: HCO₃⁻ = 24.4 × PCO₂/[H⁺], Figge–Fencl albumin and phosphate charges, Stewart's constants for CO₃²⁻ and OH⁻; strong ion gap after Kellum, Crit Care 2000 (<a href="https://doi.org/10.1186/cc644">doi</a>). The pH effects are Shapley values against the reference. For education; check clinical decisions against the reference implementation.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const K3=6e-11,KW=4.4e-14,KC=24.4; // Stewart 1981 Table 7.1; KC from pK 6.1, S 0.0307
+const REF={pH:7.422,pc:38,alb:44,p:1,na:142,cl:106,k:4.1,lac:1.1,ca:2.3,mg:0.8}; // acid-base page reference
+const slA=pH=>0.123*pH-0.631,slP=pH=>0.309*pH-0.469; // Figge–Fencl
+function parts(pH,pc,alb,p){
+ const Hn=10**(9-pH),HCO3=KC*pc/Hn,Alb=alb*slA(pH),Pi=p*slP(pH),minor=K3*1e9*HCO3/Hn+KW*1e12/Hn-Hn*1e-6;
+ return{Hn,HCO3,Alb,Pi,A:Alb+Pi,minor,BB:HCO3+Alb+Pi+minor};
+}
+function solve(SID,alb,p,pc){let lo=5,hi=9.5;for(let i=0;i<64;i++){const m=(lo+hi)/2;if(parts(m,pc,alb,p).BB<SID)lo=m;else hi=m}return(lo+hi)/2}
+const sbe=(hco3,pH)=>0.93*(hco3-24.4+14.83*(pH-7.4)); // Van Slyke
+const AGN=12,ALBN=44;
+const R0=(()=>{const c=parts(REF.pH,REF.pc,REF.alb,REF.p),SIDa=REF.na+REF.k+2*REF.ca+2*REF.mg-REF.cl;return{...c,SIDa,XA:SIDa-c.BB,SIG:SIDa-c.BB-REF.lac}})();
+// S: {ph, pc mmHg, na, k, cl, lac, alb g/L, p, ca, mg (total, mmol/L)}; chronic: respiratory disorder lasting days
+function views(S,chronic){
+ const c=parts(S.ph,S.pc,S.alb,S.p),H=c.HCO3,BE=sbe(H,S.ph),o={c,HCO3:H,BE};
+ // 1. Bicarbonate and anion gap
+ let kind='N';
+ if(S.ph<7.35)kind=Math.log10(24/H)>=Math.log10(S.pc/40)?'MA':'RA';
+ else if(S.ph>7.45)kind=Math.log10(H/24)>=Math.log10(40/S.pc)?'MK':'RK';
+ else if(H<22&&S.pc<35)kind='MA+RK';else if(H>26&&S.pc>45)kind='MK+RA';
+ o.kind=kind;
+ if(kind==='MA'){o.expPC=1.5*H+8;o.extra=S.pc>o.expPC+2?'RA':S.pc<o.expPC-2?'RK':''}
+ else if(kind==='MK'){o.expPC=40+0.7*(H-24);o.extra=S.pc>o.expPC+2?'RA':S.pc<o.expPC-2?'RK':''}
+ else if(kind==='RA'){o.expH=24+(chronic?0.35:0.1)*(S.pc-40);o.extra=H>o.expH+2?'MK':H<o.expH-2?'MA':''}
+ else if(kind==='RK'){o.expH=24-(chronic?0.4:0.2)*(40-S.pc);o.extra=H>o.expH+2?'MK':H<o.expH-2?'MA':''}
+ o.AG=S.na-S.cl-H;o.AGc=o.AG+0.25*(ALBN-S.alb);
+ o.dr=(24-H)>=2&&o.AGc>AGN?(o.AGc-AGN)/(24-H):null;
+ // 2. Base excess, partitioned (Story 2004), with Schlichtig 1998 compensation
+ o.bNaCl=S.na-S.cl-38;o.bAlb=0.25*(42-S.alb);o.bLac=-(S.lac-1);o.bUA=BE-o.bNaCl-o.bAlb-o.bLac;
+ if(kind==='RA'||kind==='RK'){o.expBE=chronic?0.4*(S.pc-40):0}
+ else if(BE<-2)o.expPCbe=40+BE;else if(BE>2)o.expPCbe=40+0.6*BE;
+ // 3. Stewart
+ o.SIDa=S.na+S.k+2*S.ca+2*S.mg-S.cl;o.SIDe=c.BB;o.XA=o.SIDa-o.SIDe;o.SIG=o.XA-S.lac;
+ const V=[];for(let m=0;m<8;m++)V.push(solve(m&1?o.SIDe:R0.BB,m&2?S.alb:REF.alb,m&2?S.p:REF.p,m&4?S.pc:REF.pc));
+ const phi=b=>{let t=0;for(let m=0;m<8;m++){if(m&b)continue;const n=(m&1?1:0)+(m&2?1:0)+(m&4?1:0);t+=(n===1?1/6:1/3)*(V[m|b]-V[m])}return t};
+ o.eff={SID:phi(1),A:phi(2),PC:phi(4)};o.dpH=S.ph-REF.pH;o.resid=o.dpH-(o.eff.SID+o.eff.A+o.eff.PC);
+ // Unmeasured anions as an excess over normal, three ways
+ o.ua={ag:o.AGc-AGN,be:-(o.bLac+o.bUA),sw:o.XA-R0.XA};
+ return o;
+}
+// MODEL END
+
+const KPA=7.50062;
+const U={pc:[{n:'mmHg',f:1,min:10,max:120,s:0.5,d:1},{n:'kPa',f:KPA,min:1.3,max:16,s:0.05,d:2}],alb:[{n:'g/L',f:1,min:5,max:60,s:0.5,d:1},{n:'g/dL',f:10,min:0.5,max:6,s:0.05,d:2}]};
+const F={
+ ph:{l:'pH',U:[{n:'',f:1,min:6.8,max:7.8,s:0.01,d:2}]},pc:{l:'PCO₂',U:U.pc},
+ na:{l:'Sodium (Na⁺)',U:[{n:'mmol/L',f:1,min:110,max:170,s:0.5,d:1}]},k:{l:'Potassium (K⁺)',U:[{n:'mmol/L',f:1,min:1.5,max:9,s:0.1,d:1}]},
+ cl:{l:'Chloride (Cl⁻)',U:[{n:'mmol/L',f:1,min:70,max:140,s:0.5,d:1}]},lac:{l:'Lactate',U:[{n:'mmol/L',f:1,min:0,max:25,s:0.1,d:1}]},
+ alb:{l:'Albumin',U:U.alb},p:{l:'Phosphate',U:[{n:'mmol/L',f:1,min:0.2,max:5,s:0.05,d:2}]},
+ ca:{l:'Calcium, total',U:[{n:'mmol/L',f:1,min:1,max:4,s:0.05,d:2}]},mg:{l:'Magnesium, total',U:[{n:'mmol/L',f:1,min:0.2,max:3,s:0.05,d:2}]},
+};
+const GROUPS={gfields:['ph','pc'],efields:['na','k','cl','lac','alb','p'],xfields:['ca','mg']};
+const PRE={
+ normal:{n:'Normal',c:0,v:{ph:7.40,pc:40,na:140,k:4,cl:103,lac:1,alb:42,p:1,ca:2.3,mg:0.8}},
+ dka:{n:'Ketoacidosis',c:0,v:{ph:7.26,pc:20,na:134,k:5.2,cl:98,lac:2,alb:42,p:1.8,ca:2.3,mg:0.9}},
+ sepsis:{n:'Septic, low albumin',c:0,v:{ph:7.44,pc:36,na:139,k:4,cl:104,lac:3,alb:18,p:1.4,ca:2,mg:0.8}},
+ vomit:{n:'Vomiting',c:0,v:{ph:7.48,pc:48,na:136,k:3.1,cl:88,lac:1.3,alb:42,p:1,ca:2.3,mg:0.8}},
+ copd:{n:'Chronic hypercapnia',c:1,v:{ph:7.34,pc:65,na:140,k:4.5,cl:95.5,lac:1,alb:40,p:1.1,ca:2.3,mg:0.9}},
+ arrest:{n:'After cardiac arrest',c:0,v:{ph:7.07,pc:60,na:140,k:5,cl:104,lac:9,alb:38,p:2,ca:2.2,mg:0.9}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'normal',chronic:0,pu:0,au:0,...PRE.normal.v};
+try{const s=JSON.parse(localStorage.getItem('views-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const u=F[k].U[0];if(Number.isFinite(s[k]))st[k]=Math.min(u.max*u.f,Math.max(u.min*u.f,s[k]))}
+ for(const k of ['chronic','pu','au'])if(s[k]===0||s[k]===1)st[k]=s[k];if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('views-1',JSON.stringify(st))}catch(e){}};
+const unit=k=>k==='pc'?F.pc.U[st.pu]:k==='alb'?F.alb.U[st.au]:F[k].U[0];
+
+for(const [g,ks] of Object.entries(GROUPS))$(g).innerHTML=ks.map(k=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${F[k].l}</label><input type="number" id="${k}-n" inputmode="decimal"><span class="u" id="${k}-u"></span></div><input type="range" id="${k}-r" aria-label="${F[k].l} slider"></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const u=unit(k),r=$(k+'-r'),n=$(k+'-n');r.min=u.min;r.max=u.max;r.step=u.s;n.step=u.s;$(k+'-u').textContent=u.n;const v=st[k]/u.f;r.value=v;if(document.activeElement!==n)n.value=+v.toFixed(u.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){
+ const r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{const u=unit(k);st[k]=+r.value*u.f;n.value=+(+r.value).toFixed(u.d);st.pre='custom';update()});
+ n.addEventListener('input',()=>{const u=unit(k),v=parseFloat(n.value);if(Number.isFinite(v)&&v>=u.min&&v<=u.max){st[k]=v*u.f;r.value=v;st.pre='custom';update()}});
+ n.addEventListener('blur',()=>sync(k));
+}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);st.chronic=PRE[st.pre].c;syncAll();update()});
+$('chron').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;st.chronic=+b.dataset.c;update()});
+$('pu').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.pu=+b.dataset.u;syncAll();update()});
+$('au').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.au=+b.dataset.u;syncAll();update()});
+
+// Formatting
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const pcS=v=>st.pu?fx(v/KPA,1)+' kPa':fx(v,0)+' mmHg',pcR=v=>st.pu?fx(2/KPA,1):'2';
+const NAME={MA:'metabolic acidosis',MK:'metabolic alkalosis',RA:'respiratory acidosis',RK:'respiratory alkalosis'};
+function bars(el,rows,lim,dp){
+ el.innerHTML=rows.map(([l,v,big,col])=>{const w=Math.min(Math.abs(v)/lim,1)*50,c=col||(v<0?'var(--acid)':'var(--alk)');
+  return `<div class="br${big?' big':''}"><span class="l">${l}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${Math.abs(v)<0.5*10**-dp?'0':sgn(v,dp)}</span></div>`}).join('');
+}
+const axis=(el,lim,dp)=>el.innerHTML=[-lim,-lim/2,0,lim/2,lim].map(x=>`<span>${x===0?'0':sgn(x,dp)}</span>`).join('');
+const kv=(el,cells)=>el.innerHTML=cells.map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+
+function update(){
+ save();
+ const S={ph:st.ph,pc:st.pc,na:st.na,k:st.k,cl:st.cl,lac:st.lac,alb:st.alb,p:st.p,ca:st.ca,mg:st.mg},o=views(S,st.chronic),c=o.c;
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ for(const b of $('chron').children)b.setAttribute('aria-pressed',String(+b.dataset.c===st.chronic));
+ for(const b of $('pu').children)b.setAttribute('aria-pressed',String(+b.dataset.u===st.pu));
+ for(const b of $('au').children)b.setAttribute('aria-pressed',String(+b.dataset.u===st.au));
+
+ const cell=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+ const strip=cell(st.ph.toFixed(2),'pH')+cell(n1(o.HCO3),'HCO₃⁻')+cell(n1(o.BE),'Standard BE')+cell(n1(o.AGc),'Anion gap, corr.')+cell(n1(o.SIG),'SIG');
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+
+ // Diagnosis in words (view 1 logic)
+ const hag=o.AGc>AGN+4,ex=o.extra?NAME[o.extra]:'';
+ let dx;
+ if(o.kind==='N')dx=hag?'Normal pH, PCO₂ and bicarbonate, but a raised anion gap':'No acid–base disorder on pH, PCO₂ and bicarbonate';
+ else if(o.kind.includes('+')){const [a,b]=o.kind.split('+');dx=`Mixed ${NAME[a]} and ${NAME[b]} with a normal pH`}
+ else dx=NAME[o.kind][0].toUpperCase()+NAME[o.kind].slice(1)+(ex?` with ${ex}`:'');
+ if(hag&&o.kind!=='N'&&(o.kind==='MA'||o.extra==='MA'||o.kind.startsWith('MA')))dx+=', high anion gap';
+ const vd=$('verdict');vd.className='verdict '+(st.ph<7.35?'a':st.ph>7.45?'k':'');
+ vd.innerHTML=`${dx}<small>Base excess ${sgn(o.BE,1)} mEq/L; corrected anion gap ${n1(o.AGc)}; Stewart SIG ${n1(o.SIG)} against ${n1(R0.SIG)} in the reference blood.</small>`;
+ const w=[];if(Math.abs(o.resid)>0.002)w.push('The Stewart effects do not add up to the pH change; check the inputs.');
+ if(o.XA<0)w.push('Unmeasured anions come out negative. Check the values and their units.');
+ if(st.ph<6.9||st.ph>7.8)w.push('pH is outside 6.9–7.8, where the linear albumin and phosphate formulas lose accuracy.');
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ // View 1
+ let s1;
+ if(o.kind==='MA')s1=`<b>Metabolic acidosis</b>: bicarbonate ${n1(o.HCO3)} mmol/L. Winter's formula expects a PCO₂ of ${pcS(o.expPC)} ± ${pcR()}; the measured ${pcS(st.pc)} is ${o.extra==='RA'?'higher, so there is also a <b>respiratory acidosis</b> (inadequate compensation).':o.extra==='RK'?'lower, so there is also a <b>respiratory alkalosis</b>.':'within that range: appropriate compensation.'}`;
+ else if(o.kind==='MK')s1=`<b>Metabolic alkalosis</b>: bicarbonate ${n1(o.HCO3)} mmol/L. The expected PCO₂ is ${pcS(o.expPC)} ± ${pcR()} (0.7 per mmol/L of bicarbonate); the measured ${pcS(st.pc)} is ${o.extra==='RA'?'higher: an additional <b>respiratory acidosis</b>.':o.extra==='RK'?'lower: an additional <b>respiratory alkalosis</b>.':'within range: appropriate compensation.'}`;
+ else if(o.kind==='RA'||o.kind==='RK'){const ac=o.kind==='RA';s1=`<b>${ac?'Respiratory acidosis':'Respiratory alkalosis'}</b>: PCO₂ ${pcS(st.pc)}. If it has lasted ${st.chronic?'days':'hours'}, bicarbonate should be about ${n1(o.expH)} ± 2 mmol/L (${st.chronic?(ac?'0.35':'0.4'):(ac?'0.1':'0.2')} per mmHg); the measured ${n1(o.HCO3)} is ${o.extra==='MK'?'higher: an additional <b>metabolic alkalosis</b>.':o.extra==='MA'?'lower: an additional <b>metabolic acidosis</b>.':'as expected.'}`}
+ else if(o.kind.includes('+'))s1=`pH is normal, but bicarbonate (${n1(o.HCO3)}) and PCO₂ (${pcS(st.pc)}) are both abnormal and pull pH in opposite directions: two disorders cancelling, since compensation alone rarely returns pH to normal.`;
+ else s1=`pH, PCO₂ and bicarbonate are within their normal ranges.`;
+ s1+=` The anion gap is ${n1(o.AG)}; corrected to an albumin of ${ALBN} g/L it is <b>${n1(o.AGc)}</b>${o.AGc>AGN+4?', raised: unmeasured anions are present':''}.`;
+ if(o.AGc>AGN+4&&o.AG<=AGN+4)s1+=` Without the albumin correction the gap would have looked normal.`;
+ $('v1').innerHTML=s1;
+ let drText='—';if(o.dr!=null)drText=n2(o.dr);
+ kv($('kv1'),[[n1(o.HCO3),'HCO₃⁻, mmol/L'],[o.expPC!=null?pcS(o.expPC):o.expH!=null?n1(o.expH):'—',o.expPC!=null?'expected PCO₂':'expected HCO₃⁻'],[n1(o.AG),'anion gap'],[n1(o.AGc),'corrected anion gap'],[drText,'delta ratio']]);
+ let n1t='Delta ratio = (corrected gap − 12) / (24 − HCO₃⁻). ';
+ if(o.dr!=null)n1t+=o.dr<0.4?'Below 0.4: mostly a normal-gap (hyperchloraemic) acidosis.':o.dr<0.8?'0.4–0.8: a high-gap and a normal-gap acidosis together.':o.dr<=2?'0.8–2: a high-gap acidosis on its own.':'Above 2: a high-gap acidosis with a metabolic alkalosis, or a pre-existing high bicarbonate.';
+ else n1t+='Not meaningful here: it needs both a raised gap and a fall in bicarbonate.';
+ $('n1').textContent=n1t+' Read it as a hint; the ratio scatters widely between patients.';
+
+ // View 2
+ const rows2=[['Sodium–chloride',o.bNaCl],['Albumin',o.bAlb],['Lactate',o.bLac,0,o.bLac<0?'var(--lac)':null],['Other unmeasured ions',o.bUA],['Standard base excess',o.BE,1]];
+ const lim2=Math.max(5,Math.ceil(Math.max(...rows2.map(r=>Math.abs(r[1])))/5)*5);bars($('be'),rows2,lim2,1);axis($('beAxis'),lim2,0);
+ let s2=`Standard base excess is <b>${sgn(o.BE,1)} mEq/L</b>. `;
+ const big=rows2.slice(0,4).filter(r=>Math.abs(r[1])>=2).map(r=>`${r[0].toLowerCase()} ${sgn(r[1],1)}`);
+ s2+=big.length?`Its parts: ${big.join(', ')}.`:'None of its parts is far from zero.';
+ if(Math.abs(o.BE)<=3&&rows2.slice(0,4).some(r=>Math.abs(r[1])>=4))s2+=` <b>The total looks almost normal only because acidifying and alkalinising parts cancel</b>, which base excess alone cannot show.`;
+ $('v2').innerHTML=s2;
+ let n2t='';
+ const b1=!!o.extra;let b2=null;
+ if(o.expBE!=null){b2=Math.abs(o.BE-o.expBE)>2;n2t=`For ${st.chronic?'a chronic':'an acute'} respiratory disorder, Schlichtig's rule expects a base excess of ${sgn(o.expBE,1)} (${st.chronic?'0.4 × ΔPCO₂':'no change'}); `+(b2?`the measured ${sgn(o.BE,1)} points to an additional metabolic ${o.BE>o.expBE?'alkalosis':'acidosis'}.`:'the measured value fits.')}
+ else if(o.expPCbe!=null){b2=Math.abs(st.pc-o.expPCbe)>2;n2t=`In base-excess terms the expected PCO₂ is ${pcS(o.expPCbe)} (${o.BE<0?'40 + base excess':'40 + 0.6 × base excess'}, Schlichtig); `+(b2?`the measured ${pcS(st.pc)} suggests an additional respiratory ${st.pc>o.expPCbe?'acidosis':'alkalosis'}.`:'the measured value fits.')}
+ if(b2!=null&&b2!==b1&&o.kind.length===2)n2t+=` View 1's bicarbonate rule reaches a different verdict${o.expPC!=null&&o.expPCbe!=null?`; the two published rules differ by ${pcS(Math.abs(o.expPC-o.expPCbe))} here`:''}, so a margin this small is uncertain.`;
+ $('n2').textContent=n2t+' Sodium–chloride = Na⁺ − Cl⁻ − 38; albumin = 0.25 × (42 − albumin g/L); lactate above 1 mmol/L; other ions are the remainder.';
+
+ // View 3
+ const E=o.eff,rows3=[['Overall',o.dpH,1],['SID effect',E.SID],['A<sub>TOT</sub> effect',E.A],['PCO₂ effect',E.PC]];
+ const lim3=Math.max(0.1,Math.ceil(Math.max(...rows3.map(r=>Math.abs(r[1])))*20)/20);bars($('sw'),rows3,lim3,2);axis($('swAxis'),lim3,2);
+ const parts3=[['SID',E.SID],['weak acids',E.A],['PCO₂',E.PC]].filter(r=>Math.abs(r[1])>=0.02).map(r=>`${r[0]} ${sgn(r[1],2)}`);
+ let s3=`pH is ${sgn(o.dpH,2)} from the reference. `+(parts3.length?`By Stewart's independent variables: ${parts3.join(', ')}.`:'None of the three independent variables moves it much.');
+ if(E.A>0.03&&E.SID<-0.03)s3+=' Low albumin (fewer weak acids) is alkalinising and partly hides the fall in SID.';
+ s3+=` The strong ion gap is ${n1(o.SIG)} mEq/L, ${sgn(o.SIG-R0.SIG,1)} from the reference blood.`;
+ $('v3').innerHTML=s3;
+ kv($('kv3'),[[n1(o.SIDa),'SID apparent'],[n1(o.SIDe),'SID effective'],[n1(c.A),'A⁻ (albumin + phosphate)'],[n1(o.XA),'unmeasured anions incl. lactate'],[n1(o.SIG),`SIG (reference ${n1(R0.SIG)})`]]);
+
+ // Unmeasured anions, three ways
+ const U3=[['Anion gap, corrected − 12',o.ua.ag],['Base excess: lactate + other',o.ua.be],['Stewart: XA above reference',o.ua.sw]];
+ const lim4=Math.max(5,Math.ceil(Math.max(...U3.map(r=>Math.abs(r[1])))/5)*5);
+ $('ua').innerHTML=U3.map(([l,v])=>{const w=Math.min(Math.abs(v)/lim4,1)*50;return `<div class="br"><span class="l">${l}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${v>0?'var(--acid)':'var(--grey)'}"></i></div><span class="v">${sgn(v,1)}</span></div>`}).join('');
+ axis($('uaAxis'),lim4,0);
+ const vals=U3.map(r=>r[1]),spread=Math.max(...vals)-Math.min(...vals),mean=vals.reduce((a,b)=>a+b)/3;
+ let s4=mean>4?`All three find unmeasured anions, about ${n0(mean)} mEq/L${st.lac>2?`, of which lactate accounts for ${n1(st.lac-1)}`:''}.`:mean<-2?'All three find fewer unmeasured anions than normal; check for unmeasured cations or a measurement error.':'None of the three finds a meaningful excess of unmeasured anions.';
+ s4+=spread>3?` They disagree by ${n0(spread)} mEq/L, mostly because each uses its own normal values and corrections${Math.abs(st.alb-42)>8?', and the albumin correction matters most when albumin is far from normal':''}.`:' They agree within a few mEq/L: the views are three bookkeeping systems for one chemistry.';
+ $('story').innerHTML=`<p>${s4}</p>`;
+
+ const T=[['pH','',st.ph.toFixed(2)],['PCO₂',st.pu?'kPa':'mmHg',st.pu?n2(st.pc/KPA):n1(st.pc)],['HCO₃⁻ (calculated)','mmol/L',n1(o.HCO3)],['Standard base excess','mEq/L',n1(o.BE)],
+  ['Anion gap (Na⁺ − Cl⁻ − HCO₃⁻)','mmol/L',n1(o.AG)],['Anion gap, albumin-corrected','mmol/L',n1(o.AGc)],['Delta ratio','',o.dr!=null?n2(o.dr):'—'],
+  ['BE: sodium–chloride','mEq/L',n1(o.bNaCl)],['BE: albumin','mEq/L',n1(o.bAlb)],['BE: lactate','mEq/L',n1(o.bLac)],['BE: other ions','mEq/L',n1(o.bUA)],
+  ['SID apparent (Na⁺ + K⁺ + 2Ca + 2Mg − Cl⁻)','mEq/L',n1(o.SIDa)],['SID effective (HCO₃⁻ + A⁻)','mEq/L',n1(o.SIDe)],['Albumin charge','mEq/L',n1(c.Alb)],['Phosphate charge','mEq/L',n1(c.Pi)],
+  ['Unmeasured anions incl. lactate (XA)','mEq/L',n1(o.XA)],['Strong ion gap','mEq/L',n1(o.SIG)],['pH effect: SID','',sgn(o.eff.SID,3)],['pH effect: A<sub>TOT</sub>','',sgn(o.eff.A,3)],['pH effect: PCO₂','',sgn(o.eff.PC,3)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

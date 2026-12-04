@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CRRT dose, filtration fraction and drug clearance, and kinetic eGFR for a changing creatinine, live.">
+<title>CRRT dose and kinetic eGFR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: the prescribed dose is not the delivered dose; a creatinine on the move is not a steady state.
+   PICTURE: dose bars from prescribed to delivered, a filter diagram of the flows, and three GFR estimates side by side.
+   COLOUR and TYPE: shared tokens; blue for delivered clearance, red for filtration fraction too high; IBM Plex Sans and Serif.
+   LAYOUT: controls left in two groups, results right in two sections; phones stack. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h2.top{margin-top:0}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.ctl h2{font-size:17px;margin:18px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 4.4em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(18px,1.9vw,21px);margin:14px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:190px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:12.5em minmax(0,1fr) 5.6em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.tr s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.sec{border-top:1px solid var(--rule);margin-top:30px;padding-top:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.br{grid-template-columns:8.5em minmax(0,1fr) 5em}.br .l{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>CRRT dose and kinetic eGFR, live</h1>
+  <p>Two kidney calculations that are easy to get wrong at the bedside. First, how much of a prescribed CRRT dose is actually delivered once predilution and downtime are counted, and what that means for filtration fraction and drug clearance. Second, what glomerular filtration a creatinine that is still moving really implies.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <h2>CRRT</h2>
+  <div class="chips sm" id="modes"></div>
+  <div id="f-c"></div>
+  <h3>Drug</h3>
+  <div id="f-d"></div>
+  <h2>Kinetic eGFR</h2>
+  <div class="chips sm" id="cu"><button class="chip" data-u="0">µmol/L</button><button class="chip" data-u="1">mg/dL</button></div>
+  <div class="chips sm" id="sex"><button class="chip" data-s="m">Male</button><button class="chip" data-s="f">Female</button></div>
+  <div id="f-k"></div>
+ </section>
+
+ <section class="res">
+  <h2 class="top">CRRT</h2>
+  <div class="strip" id="strip1"></div>
+  <div class="verdict" id="v1" aria-live="polite"></div>
+  <h3>Dose, mL/kg/h</h3>
+  <div class="bars" id="dose"></div>
+  <div class="key"><span><i style="background:var(--grey)"></i>prescribed effluent</span><span><i style="background:var(--alk-s)"></i>after predilution</span><span><i style="background:var(--alk)"></i>delivered over 24 h</span><span>the black tick marks 25 mL/kg/h (KDIGO: deliver 20–25)</span></div>
+  <h3>The flows</h3>
+  <div class="fig" id="ffig"><svg id="flows" role="img" aria-label="Diagram of blood, replacement, dialysate and effluent flows"></svg></div>
+  <div id="warn1"></div>
+  <div class="txt" id="story1"></div>
+
+  <div class="sec">
+   <h2>Kinetic eGFR</h2>
+   <div class="strip" id="strip2"></div>
+   <div class="verdict" id="v2"></div>
+   <div class="bars" id="gfr"></div>
+   <div id="warn2"></div>
+   <div class="txt" id="story2"></div>
+  </div>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Effluent = predilution + postdilution replacement + dialysate + net fluid removal. Predilution dilutes the blood entering the filter, so the effective dose is the effluent × plasma flow ÷ (plasma flow + predilution flow), with plasma flow = blood flow × (1 − haematocrit).</li>
+   <li>Filtration fraction = all fluid ultrafiltered (replacement + net removal) ÷ plasma flow entering the filter, including predilution fluid. Above about 20–25% the filter clots more often.</li>
+   <li>Drug clearance by CRRT ≈ fraction unbound × effective effluent: the sieving and saturation coefficients are taken as equal to the unbound fraction, which holds for small molecules and dialysate flows well below blood flow.</li>
+   <li>Kinetic eGFR (Chen): KeGFR = baseline creatinine × baseline eGFR ÷ mean creatinine × (1 − 24 × Δcreatinine ÷ (Δhours × maximum daily rise)). The maximum daily rise is the increase expected with no filtration at all, about 1–1.5 mg/dL (90–130 µmol/L) a day in an adult; lower with little muscle. Baseline eGFR from CKD-EPI 2021 (race-free), per 1.73 m².</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Sources.</b> Dose and filtration-fraction definitions: Neri et al., nomenclature for renal replacement therapy, Crit Care 2016 (<a href="https://doi.org/10.1186/s13054-016-1489-9">doi</a>). Delivered 20–25 mL/kg/h: KDIGO guideline for acute kidney injury, summarised by Khwaja, Nephron Clin Pract 2012 (<a href="https://doi.org/10.1159/000339789">doi</a>); no benefit from higher intensity in RENAL, N Engl J Med 2009 (40 vs 25 mL/kg/h, postdilution CVVHDF; <a href="https://doi.org/10.1056/NEJMoa0902413">doi</a>) and ATN, N Engl J Med 2008 (35 vs 20 mL/kg/h; <a href="https://doi.org/10.1056/NEJMoa0802639">doi</a>). Drug clearance by CRRT: Choi et al., Crit Care Med 2009 (<a href="https://doi.org/10.1097/CCM.0b013e3181aab3d0">doi</a>). Kinetic eGFR: Chen, J Am Soc Nephrol 2013 (<a href="https://doi.org/10.1681/ASN.2012070653">doi</a>). CKD-EPI 2021: Inker et al., N Engl J Med 2021 (<a href="https://doi.org/10.1056/NEJMoa2102953">doi</a>). For education and cross-checking; not a prescription.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+// x: {wt kg, qb mL/min, hct fraction, pre, post, qd, net (mL/h), down h/day, fu}
+function crrt(x){
+ const qp=x.qb*60*(1-x.hct),eff=x.pre+x.post+x.qd+x.net,pf=qp/(qp+x.pre),uf=x.pre+x.post+x.net;
+ const dose=eff/x.wt,corr=dose*pf,deliv=corr*(24-x.down)/24;
+ return{qp,eff,pf,uf,dose,corr,deliv,ff:uf/(qp+x.pre),ffBlood:uf/(x.qb*60+x.pre),cl:eff*pf/60,clDrug:x.fu*eff*pf/60,clDay:x.fu*eff*pf/60*(24-x.down)/24};
+}
+const MGDL=88.4; // µmol/L per mg/dL of creatinine
+function ckdepi(scr,age,female){ // scr mg/dL; CKD-EPI 2021, mL/min/1.73 m²
+ const k=female?0.7:0.9,a=female?-0.241:-0.302;return 142*Math.min(scr/k,1)**a*Math.max(scr/k,1)**-1.2*0.9938**age*(female?1.012:1);
+}
+// k: {base, cr1, cr2 (same units), hours, max (rise per day, same units), egfr0}
+function kegfr(k){const mean=(k.cr1+k.cr2)/2,d=k.cr2-k.cr1;return{mean,d,frac:24*d/(k.hours*k.max),ke:k.base*k.egfr0/mean*(1-24*d/(k.hours*k.max))}}
+// MODEL END
+
+const MODES={
+ hdf:{n:'CVVHDF, postdilution',v:{pre:0,post:1000,qd:1000}},
+ hpost:{n:'CVVH, postdilution',v:{pre:0,post:1800,qd:0}},
+ hpre:{n:'CVVH, predilution',v:{pre:2000,post:0,qd:0}},
+ hd:{n:'CVVHD',v:{pre:0,post:0,qd:2000}},
+};
+const F={
+ wt:{l:'Weight',u:'kg',min:30,max:200,s:1,d:0,g:'c'},qb:{l:'Blood flow',u:'mL/min',min:50,max:400,s:5,d:0,g:'c'},hct:{l:'Haematocrit',u:'%',min:15,max:50,s:1,d:0,g:'c',f:0.01},
+ pre:{l:'Predilution replacement',u:'mL/h',min:0,max:4000,s:50,d:0,g:'c'},post:{l:'Postdilution replacement',u:'mL/h',min:0,max:4000,s:50,d:0,g:'c'},
+ qd:{l:'Dialysate',u:'mL/h',min:0,max:4000,s:50,d:0,g:'c'},net:{l:'Net fluid removal',u:'mL/h',min:0,max:500,s:10,d:0,g:'c'},
+ down:{l:'Downtime',u:'h/day',min:0,max:12,s:0.5,d:1,g:'c',ref:'Filter changes, clotting, transport: often 2–4 hours a day.'},
+ fu:{l:'Fraction unbound',u:'',min:0.05,max:1,s:0.01,d:2,g:'d',ref:'Only unbound drug crosses the filter: near 1 for many beta-lactams, low for highly protein-bound drugs.'},
+ base:{l:'Baseline creatinine',u:'',min:30,max:400,s:1,d:0,g:'k',cr:1},cr1:{l:'First creatinine',u:'',min:30,max:1200,s:1,d:0,g:'k',cr:1},cr2:{l:'Second creatinine',u:'',min:30,max:1200,s:1,d:0,g:'k',cr:1},
+ hours:{l:'Hours between them',u:'h',min:2,max:72,s:1,d:0,g:'k'},max:{l:'Maximum rise if anuric',u:'',min:20,max:250,s:1,d:0,g:'k',cr:1,ref:'Per day. Creatinine production ÷ distribution volume; less with low muscle mass.'},
+ age:{l:'Age',u:'years',min:18,max:100,s:1,d:0,g:'k'},
+};
+const $=id=>document.getElementById(id);
+const st={mode:'hdf',wt:80,qb:200,hct:0.3,pre:0,post:1000,qd:1000,net:100,down:2,fu:0.9,base:80,cr1:110,cr2:180,hours:24,max:133,age:60,sex:'m',cu:0};
+try{const s=JSON.parse(localStorage.getItem('kidney-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k],m=f.f||1;if(Number.isFinite(s[k]))st[k]=Math.min(f.max*m*(f.cr?1:1),Math.max(f.min*m,s[k]))}
+ if(s.mode==='custom'||MODES[s.mode])st.mode=s.mode;if(s.sex==='f')st.sex='f';if(s.cu===1)st.cu=1;}}catch(e){}
+const save=()=>{try{localStorage.setItem('kidney-1',JSON.stringify(st))}catch(e){}};
+// creatinine fields are stored in µmol/L; mg/dL is a display unit
+const crU=()=>st.cu?{n:'mg/dL',f:MGDL,d:2,s:0.01}:{n:'µmol/L',f:1,d:0,s:1};
+const fmeta=k=>{const f=F[k];if(!f.cr)return{...f,m:f.f||1,u:f.u};const c=crU();return{...f,m:c.f,u:k==='max'?c.n+'/d':c.n,min:+(f.min/c.f).toFixed(c.d),max:+(f.max/c.f).toFixed(c.d),s:c.s,d:c.d}};
+
+for(const g of ['c','d','k'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal"><span class="u" id="${k}-u"></span></div><input type="range" id="${k}-r" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('modes').innerHTML=Object.entries(MODES).map(([k,m])=>`<button class="chip" data-m="${k}">${m.n}</button>`).join('');
+function sync(k){const f=fmeta(k),r=$(k+'-r'),n=$(k+'-n');r.min=f.min;r.max=f.max;r.step=f.s;n.step=f.s;$(k+'-u').textContent=f.u;const v=st[k]/f.m;r.value=v;if(document.activeElement!==n)n.value=+v.toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){const r=$(k+'-r'),n=$(k+'-n'),touch=()=>{if(['pre','post','qd'].includes(k))st.mode='custom'};
+ r.addEventListener('input',()=>{const f=fmeta(k);st[k]=+r.value*f.m;n.value=+(+r.value).toFixed(f.d);touch();update()});
+ n.addEventListener('input',()=>{const f=fmeta(k),v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v*f.m;r.value=v;touch();update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;st.mode=b.dataset.m;Object.assign(st,MODES[st.mode].v);syncAll();update()});
+$('cu').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.cu=+b.dataset.u;syncAll();update()});
+$('sex').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st.sex=b.dataset.s;update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const crS=v=>st.cu?fx(v/MGDL,2)+' mg/dL':fx(v,0)+' µmol/L';
+
+let FL=null;
+function drawFlows(){
+ const fig=$('ffig'),svg=$('flows');if(!FL)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const o=FL,cx=W/2,fw=Math.min(150,W*0.28),fh=46,fy=H/2-fh/2,y0=H/2;
+ const lab=(x,y,t,a,c)=>`<text x="${x}" y="${y}" text-anchor="${a||'middle'}" font-size="12" fill="${c||'var(--mute)'}">${t}</text>`;
+ const arrow=(x1,y1,x2,y2,c,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w||2.4}" marker-end="url(#ah)"/>`;
+ let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--mute)"/></marker></defs>`;
+ s+=`<rect x="${cx-fw/2}" y="${fy}" width="${fw}" height="${fh}" rx="10" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"/>`+lab(cx,y0+4,'filter',null,'var(--ink)');
+ const xl=Math.max(8,cx-fw/2-Math.min(150,W*0.27)),xr=Math.min(W-8,cx+fw/2+Math.min(150,W*0.27));
+ s+=arrow(xl,y0,cx-fw/2-2,y0,'var(--acid)')+lab(xl,y0-10,`blood ${n0(st.qb)} mL/min`,'start');
+ s+=arrow(cx+fw/2,y0,xr,y0,'var(--acid)')+lab(xr,y0-10,'to patient','end');
+ if(st.pre>0)s+=arrow(xl+30,y0-60,xl+30,y0-6,'var(--alk)')+lab(xl+36,y0-48,`pre ${n0(st.pre)} mL/h`,'start','var(--alk)');
+ if(st.post>0)s+=arrow(xr-30,y0-60,xr-30,y0-6,'var(--alk)')+lab(xr-36,y0-48,`post ${n0(st.post)} mL/h`,'end','var(--alk)');
+ if(st.qd>0)s+=arrow(cx+fw/2-10,fy+fh+44,cx+fw/2-10,fy+fh+2,'var(--lac)')+lab(cx+fw/2-4,fy+fh+40,`dialysate ${n0(st.qd)} mL/h`,'start','var(--lac)');
+ s+=arrow(cx-fw/2+10,fy+fh,cx-fw/2+10,fy+fh+44,'var(--ink)')+lab(cx-fw/2+4,fy+fh+40,`effluent ${n0(o.eff)} mL/h`,'end','var(--ink)');
+ svg.innerHTML=s;
+}
+new ResizeObserver(drawFlows).observe($('ffig'));
+
+function update(){
+ save();
+ const x={wt:st.wt,qb:st.qb,hct:st.hct,pre:st.pre,post:st.post,qd:st.qd,net:st.net,down:st.down,fu:st.fu},o=crrt(x);
+ for(const b of $('modes').children)b.setAttribute('aria-pressed',String(b.dataset.m===st.mode));
+ for(const b of $('cu').children)b.setAttribute('aria-pressed',String(+b.dataset.u===st.cu));
+ for(const b of $('sex').children)b.setAttribute('aria-pressed',String(b.dataset.s===st.sex));
+ $('qb-ref').textContent=`Plasma flow ${n0(o.qp)} mL/h (${n0(o.qp/60)} mL/min).`;
+ $('fu-ref').textContent=`${F.fu.ref} At ${n2(st.fu)}, CRRT clears this drug at ${n1(o.clDrug)} mL/min while running.`;
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ $('strip1').innerHTML=cell(n1(o.dose),'Prescribed, mL/kg/h')+cell(n1(o.deliv),'Delivered, mL/kg/h',o.deliv<20)+cell(n0(o.ff*100)+'%','Filtration fraction',o.ff>0.25)+cell(n1(o.clDrug),'Drug clearance, mL/min');
+ const low=o.deliv<20,high=o.deliv>30;
+ const v1=$('v1');v1.className='verdict'+(low||o.ff>0.25?' a':'');
+ v1.innerHTML=`${low?'Delivered dose below 20 mL/kg/h':high?'Delivered dose above the usual range':'Delivered dose meets the KDIGO target of 20–25'}: ${n1(o.deliv)} mL/kg/h<small>Prescribed ${n1(o.dose)}; predilution leaves ${n0(o.pf*100)}% and downtime ${n0((24-st.down)/24*100)}% of that.</small>`;
+ const sc=Math.max(45,o.dose*1.15),tick=25/sc*100;
+ const rows=[['Prescribed (effluent ÷ weight)',o.dose,'var(--grey)'],['Corrected for predilution',o.corr,'var(--alk-s)'],['Delivered over 24 h',o.deliv,'var(--alk)']];
+ $('dose').innerHTML=rows.map(([l,v,c])=>`<div class="br"><span class="l">${l}</span><div class="tr"><i style="left:0;width:${Math.min(v/sc,1)*100}%;background:${c}"></i><s style="left:${tick}%"></s></div><span class="v">${n1(v)}</span></div>`).join('');
+ FL=o;drawFlows();
+ const w1=[];if(o.ff>=1)w1.push('More fluid is being filtered than plasma enters the filter: this prescription cannot run.');else if(o.ff>0.25)w1.push(`Filtration fraction ${n0(o.ff*100)}%: the blood leaving the filter is very concentrated, which raises the risk of clotting. More blood flow, or moving replacement from post- to predilution, lowers it.`);
+ if(st.qd>o.qp/3&&st.qd>0)w1.push('Dialysate flow is a large share of plasma flow, so the effluent is no longer fully saturated: diffusive clearance is lower than this page assumes.');
+ if(o.eff<=0)w1.push('No effluent: nothing is being cleared.');
+ $('warn1').innerHTML=w1.map(t=>`<p class="warn">${t}</p>`).join('');
+ const s1=`The machine produces ${n0(o.eff)} mL of effluent an hour, ${n1(o.dose)} mL/kg/h for ${n0(st.wt)} kg. ${st.pre>0?`Predilution fluid (${n0(st.pre)} mL/h) dilutes the ${n0(o.qp)} mL/h of plasma entering the filter, so each litre of effluent carries only ${n0(o.pf*100)}% of the solute it would otherwise. `:''}${st.down>0?`With ${n1(st.down)} hours a day of downtime, the dose averaged over 24 hours is ${n1(o.deliv)} mL/kg/h. `:''}KDIGO recommends delivering 20–25 mL/kg/h, which usually means prescribing more; RENAL and ATN found no benefit from higher doses.`;
+ const s2=`For a freely filtered drug with ${n0(st.fu*100)}% unbound, clearance by the circuit is about ${n1(o.clDrug)} mL/min while it runs and ${n1(o.clDay)} mL/min averaged over the day, comparable to a creatinine clearance of that size. Whether that matters depends on how much of the drug the kidneys normally remove.`;
+ $('story1').innerHTML=`<p>${s1}</p><p>${s2}</p>`;
+
+ // Kinetic eGFR
+ const fem=st.sex==='f',e0=ckdepi(st.base/MGDL,st.age,fem),eNow=ckdepi(st.cr2/MGDL,st.age,fem),k=kegfr({base:st.base,cr1:st.cr1,cr2:st.cr2,hours:st.hours,max:st.max,egfr0:e0}),ke=Math.max(0,k.ke);
+ $('strip2').innerHTML=cell(n0(ke),'Kinetic eGFR')+cell(n0(eNow),'eGFR from latest Cr')+cell(n0(e0),'Baseline eGFR')+cell((k.d>=0?'+':'−')+crS(Math.abs(k.d*24/st.hours)).replace(/ .*/,''),`Cr change/24 h, ${crU().n}`);
+ const v2=$('v2');v2.className='verdict'+(ke<30?' a':'');
+ v2.innerHTML=`Filtration now about ${n0(ke)} mL/min/1.73 m²<small>${k.d>0?`Creatinine is rising, so the steady-state equation (${n0(eNow)}) overestimates function.`:k.d<0?`Creatinine is falling, so the steady-state equation (${n0(eNow)}) underestimates the recovery.`:'Creatinine is stable: kinetic and steady-state estimates agree.'}</small>`;
+ const gm=Math.max(120,e0*1.1);
+ $('gfr').innerHTML=[['Baseline (steady state)',e0,'var(--grey)'],['Latest creatinine, steady-state formula',eNow,'var(--alk-s)'],['Kinetic eGFR',ke,'var(--alk)']].map(([l,v,c])=>`<div class="br"><span class="l">${l}</span><div class="tr"><i style="left:0;width:${Math.min(v/gm,1)*100}%;background:${c}"></i></div><span class="v">${n0(v)}</span></div>`).join('');
+ const w2=[];if(k.ke<0)w2.push('Creatinine is rising faster than the maximum daily rise: either filtration is near zero or the maximum is set too low.');if(st.hours<6)w2.push('Over a few hours, measurement noise in creatinine dominates the change.');
+ $('warn2').innerHTML=w2.map(t=>`<p class="warn">${t}</p>`).join('');
+ $('story2').innerHTML=`<p>Creatinine went from ${crS(st.cr1)} to ${crS(st.cr2)} in ${n0(st.hours)} hours. A kidney that filtered nothing would let it rise ${crS(st.max)} a day; this change is ${n0(k.frac*100)}% of that${k.d<0?', negative because creatinine is falling':''}. Chen's kinetic formula scales the baseline clearance by the mean creatinine and by that fraction, giving <b>${n0(ke)} mL/min/1.73 m²</b>, where the usual equation applied to the latest value says ${n0(eNow)}.</p>`;
+
+ const T=[['Plasma flow','mL/h',n0(o.qp)],['Effluent','mL/h',n0(o.eff)],['Predilution factor','',n2(o.pf)],['Ultrafiltrate (convective)','mL/h',n0(o.uf)],['Filtration fraction, plasma','%',n1(o.ff*100)],['Filtration fraction, blood','%',n1(o.ffBlood*100)],
+  ['Dose prescribed','mL/kg/h',n1(o.dose)],['Dose after predilution','mL/kg/h',n1(o.corr)],['Dose delivered (24 h)','mL/kg/h',n1(o.deliv)],['Small-solute clearance while running','mL/min',n1(o.cl)],['Drug clearance while running','mL/min',n1(o.clDrug)],
+  ['Baseline eGFR (CKD-EPI 2021)','mL/min/1.73 m²',n0(e0)],['Steady-state eGFR, latest creatinine','mL/min/1.73 m²',n0(eNow)],['Kinetic eGFR','mL/min/1.73 m²',n0(ke)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

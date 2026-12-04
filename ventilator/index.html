@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ventilator simulator: set compliance, resistance and the ventilator, and see the waveforms, driving pressure, intrinsic PEEP and mechanical power.">
+<title>Ventilator and mechanical power</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the acid-base and fluids pages.
+   IDEA: every breath costs energy; the pressure-volume area shows where it goes.
+   PICTURE: waveforms over two breaths, then Gattinoni's energy diagram split into PEEP, tidal and resistive parts.
+   COLOUR and TYPE: shared tokens; light blue PEEP, blue tidal, orange resistive; red for limits crossed.
+   LAYOUT: controls left (mode, lungs, ventilator), live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 4.2em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:260px;margin:4px 0}
+.fig.wave{height:380px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:11em minmax(0,1fr) 6.2em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.br.big .tr{height:26px}.br.big .l{font-weight:600}
+.axis{display:grid;grid-template-columns:11em minmax(0,1fr) 6.2em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+.fm{display:block;font-size:13px;color:var(--mute)}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:7.5em minmax(0,1fr) 5.4em}.br .l{font-size:13px}.fig.wave{height:340px}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Ventilator and mechanical power, live</h1>
+  <p>Set the lungs and the ventilator. The page simulates a passive patient with a single-compartment lung and shows the waveforms, the pressures, and the mechanical power, split into the parts that PEEP, tidal inflation and airway resistance contribute.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Mode</h3>
+  <div class="chips" id="modes"><button class="chip" data-m="vc">Volume control</button><button class="chip" data-m="pc">Pressure control</button></div>
+  <h3>Lungs</h3>
+  <div class="chips" id="presets"></div>
+  <div id="lfields"></div>
+  <h3>Ventilator</h3>
+  <div id="vfields"></div>
+  <h3>Patient size</h3>
+  <div class="chips" id="sexes"><button class="chip" data-s="m">Male</button><button class="chip" data-s="f">Female</button></div>
+  <div id="pfields"></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Two breaths: airway pressure, flow and lung volume</h3>
+  <div class="fig wave" id="wfig"><svg id="wave" role="img" aria-label="Pressure, flow and volume against time"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>airway pressure</span><span><b class="d" style="border-color:var(--alk)"></b>alveolar pressure</span><span>volume is measured from the lungs' relaxed volume at the set PEEP</span></div>
+  <div id="warn"></div>
+
+  <h2>Where the power goes</h2>
+  <div class="bars" id="parts"></div>
+  <h3>Energy of one breath: airway pressure against volume above end-expiration</h3>
+  <div class="fig" id="pfig"><svg id="pv" role="img" aria-label="Pressure-volume diagram of one breath with energy areas"></svg></div>
+  <div class="key"><span><i style="background:var(--alk-s)"></i>PEEP (static)</span><span><i style="background:var(--alk)"></i>tidal inflation (elastic)</span><span><i style="background:var(--lac)"></i>airway resistance</span><span>each area × rate × 0.098 = J/min</span></div>
+  <div class="txt" id="story"></div>
+
+  <h2>What moves the power</h2>
+  <div class="bars" id="sens"></div>
+  <div class="axis"><span></span><div id="sAxis"></div><span></span></div>
+  <div class="key"><span><i style="background:var(--acid)"></i>more power</span><span><i style="background:var(--alk)"></i>less power</span><span>one setting changed at a time, from the current settings</span></div>
+
+  <h2>Three ways to calculate it</h2>
+  <div class="scroll"><table id="eq"></table></div>
+  <p class="note" id="eqNote" style="margin-top:8px"></p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>One compartment with constant compliance and resistance (the equation of motion: pressure = PEEP + volume/compliance + resistance × flow). Real lungs recruit, overdistend and empty unevenly, and resistance changes with flow and volume.</li>
+   <li>The patient is passive. Spontaneous effort would add muscle pressure, which the ventilator's pressures do not show.</li>
+   <li>Volume control delivers a constant (square-wave) flow; pressure control rises instantly to its set level. Real ventilators use rise times and, often, decelerating flow.</li>
+   <li>Breathing out is passive from the end-inspiratory volume to the set PEEP. When expiration is too short to finish, the volume left behind is intrinsic PEEP; the model runs to the steady state in which every breath starts from that volume.</li>
+   <li>The plateau pressure assumes a perfect end-inspiratory hold, with no further fall from stress relaxation or pendelluft.</li>
+   <li>Mechanical power counts the energy delivered during inspiration, including the PEEP part, as in Gattinoni's definition.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> Equation of motion of the respiratory system for a single compartment, solved analytically for each phase and run to its periodic steady state. Mechanical power is the area under the inspiratory airway-pressure–volume curve times the rate (1 L·cmH₂O = 0.098 J), split into a static PEEP part (volume × total PEEP), a tidal elastic part (volume² ÷ 2 × compliance) and a resistive part. Predicted body weight from the ARDS Network formula.</p>
+ <p><b>Sources.</b> Power equation: Gattinoni et al., Intensive Care Med 2016 (<a href="https://doi.org/10.1007/s00134-016-4505-2">doi</a>). Surrogates: Giosa et al., Intensive Care Med Exp 2019 (<a href="https://doi.org/10.1186/s40635-019-0276-8">doi</a>) for volume control; Becher et al., Intensive Care Med 2019 (<a href="https://doi.org/10.1007/s00134-019-05636-8">doi</a>) for pressure control. Risk above about 17 J/min: Serpa Neto et al., Intensive Care Med 2018 (<a href="https://doi.org/10.1007/s00134-018-5375-6">doi</a>). Driving pressure: Amato et al., N Engl J Med 2015 (<a href="https://doi.org/10.1056/NEJMsa1410639">doi</a>). Tidal volume, plateau limit and predicted body weight: ARDS Network, N Engl J Med 2000 (<a href="https://doi.org/10.1056/NEJM200005043421801">doi</a>). For education; not for setting a ventilator.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const J=0.098; // joules per L·cmH2O
+const pbw=(sex,h)=>(sex==='f'?45.5:50)+0.91*(h-152.4); // ARDS Network predicted body weight, kg
+// p: {mode:'vc'|'pc', C L/cmH2O, R cmH2O·s/L, VT L (vc), dP cmH2O above PEEP (pc), rr /min, ti s, pause s (vc), peep cmH2O}
+// Volume V is measured from the relaxed volume at the set PEEP; the breath runs to its periodic steady state.
+function vent(p){
+ const T=60/p.rr,ti=Math.min(p.ti,T-0.1),te=T-ti,tau=p.R*p.C,k=Math.exp(-te/tau),o={T,ti,te,tau,clamped:p.ti>ti};
+ if(p.mode==='vc'){
+  const tf=Math.max(ti-p.pause,0.1),pause=ti-tf,F=p.VT/tf,Vee=p.VT*k/(1-k),Vei=Vee+p.VT;
+  Object.assign(o,{VT:p.VT,tf,pause,F,Vee,Vei,peak:p.peep+Vei/p.C+p.R*F,plat:p.peep+Vei/p.C,pif:F,pef:Vei/tau,
+   mean:(tf*(p.peep+p.R*F+(Vee+Vei)/(2*p.C))+pause*(p.peep+Vei/p.C)+te*p.peep)/T,res:J*p.R*F*p.VT});
+  o.at=t=>{if(t<tf){const V=Vee+F*t;return{V,Q:F,P:p.peep+V/p.C+p.R*F,A:p.peep+V/p.C}}
+   if(t<ti)return{V:Vei,Q:0,P:p.peep+Vei/p.C,A:p.peep+Vei/p.C};
+   const V=Vei*Math.exp(-(t-ti)/tau);return{V,Q:-V/tau,P:p.peep,A:p.peep+V/p.C}};
+ }else{
+  const a=Math.exp(-ti/tau),Vei=p.dP*p.C*(1-a)/(1-a*k),Vee=Vei*k,VT=Vei-Vee;
+  Object.assign(o,{VT,Vee,Vei,peak:p.peep+p.dP,plat:p.peep+Vei/p.C,pif:(p.dP*p.C-Vee)/tau,eif:(p.dP*p.C-Vei)/tau,pef:Vei/tau,
+   mean:(ti*(p.peep+p.dP)+te*p.peep)/T,res:J*VT*(p.dP-Vee/p.C-VT/(2*p.C))});
+  o.at=t=>{if(t<ti){const V=p.dP*p.C+(Vee-p.dP*p.C)*Math.exp(-t/tau);return{V,Q:(p.dP*p.C-V)/tau,P:p.peep+p.dP,A:p.peep+V/p.C}}
+   const V=Vei*Math.exp(-(t-ti)/tau);return{V,Q:-V/tau,P:p.peep,A:p.peep+V/p.C}};
+ }
+ o.ipeep=o.Vee/p.C;o.peepTot=p.peep+o.ipeep;o.dP=o.VT/p.C;o.dPset=o.plat-p.peep; // true and set-PEEP driving pressure
+ o.static=J*o.VT*o.peepTot;o.elastic=J*o.VT*o.VT/(2*p.C);o.W=o.static+o.elastic+o.res;
+ o.MP=p.rr*o.W;o.ve=p.rr*o.VT;o.cs=p.rr*o.static;o.ce=p.rr*o.elastic;o.cr=p.rr*o.res;
+ // Published equations, for comparison
+ const IE=ti/te;o.gatt=J*p.rr*(o.VT**2*(0.5/p.C+p.rr*(1+IE)/(60*IE)*p.R)+o.VT*p.peep);
+ if(p.mode==='vc'){o.simple=J*p.rr*o.VT*(o.peak-o.dPset/2);o.giosa=o.ve*(o.peak+p.peep+o.F*60/6)/20}
+ else o.becher=J*p.rr*o.VT*(p.peep+p.dP);
+ return o;
+}
+// MODEL END
+
+const LIM={plat:30,dP:15,MP:17,vtkg:8};
+const PRE={
+ normal:{n:'Normal lungs',v:{c:60,r:8,vt:500,dp:10,rr:14,ti:1,pause:0.2,peep:5}},
+ ards:{n:'ARDS',v:{c:30,r:12,vt:420,dp:14,rr:26,ti:0.8,pause:0.15,peep:12}},
+ obst:{n:'Obstruction',v:{c:60,r:30,vt:500,dp:12,rr:18,ti:1,pause:0.2,peep:5}},
+};
+const LF=[{id:'c',l:'Compliance',u:'mL/cmH₂O',min:10,max:120,s:1,d:0,ref:'Ventilated healthy lungs about 50–60; ARDS often 20–40.'},
+ {id:'r',l:'Resistance',u:'cmH₂O/L/s',min:2,max:50,s:1,d:0,ref:'Airways and tube together: about 8–12 in most ventilated adults, 20 or more in obstruction.'}];
+const VF=[{id:'vt',l:'Tidal volume',u:'mL',min:150,max:1000,s:10,d:0,m:'vc'},{id:'dp',l:'Inspiratory pressure above PEEP',u:'cmH₂O',min:2,max:40,s:1,d:0,m:'pc'},
+ {id:'rr',l:'Rate',u:'/min',min:4,max:40,s:1,d:0},{id:'ti',l:'Inspiratory time',u:'s',min:0.3,max:3,s:0.05,d:2},
+ {id:'pause',l:'End-inspiratory pause',u:'s',min:0,max:1,s:0.05,d:2,m:'vc'},{id:'peep',l:'PEEP',u:'cmH₂O',min:0,max:25,s:1,d:0}];
+const PF=[{id:'ht',l:'Height',u:'cm',min:140,max:210,s:1,d:0}];
+const ALL=[...LF,...VF,...PF];
+
+const $=id=>document.getElementById(id);
+const st={mode:'vc',pre:'normal',sex:'m',ht:175,...PRE.normal.v};
+try{const s=JSON.parse(localStorage.getItem('vent-1')||'null');if(s&&typeof s==='object'){
+ for(const f of ALL)if(Number.isFinite(s[f.id]))st[f.id]=Math.min(f.max,Math.max(f.min,s[f.id]));
+ if(s.mode==='pc')st.mode='pc';if(s.sex==='f')st.sex='f';if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('vent-1',JSON.stringify(st))}catch(e){}};
+
+const fieldHTML=f=>`<div class="f" id="${f.id}-f"><div class="fr"><label class="lab" for="${f.id}-n">${f.l}</label><input type="number" id="${f.id}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${f.id}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${f.id}-ref">${f.ref||''}</div></div>`;
+$('lfields').innerHTML=LF.map(fieldHTML).join('');$('vfields').innerHTML=VF.map(fieldHTML).join('');$('pfields').innerHTML=PF.map(fieldHTML).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(f){const r=$(f.id+'-r'),n=$(f.id+'-n');r.value=st[f.id];if(document.activeElement!==n)n.value=+(+st[f.id]).toFixed(f.d)}
+const syncAll=()=>ALL.forEach(sync);
+const LUNG=['c','r'],SET=['vt','dp','rr','ti','pause','peep'];
+for(const f of ALL){
+ const r=$(f.id+'-r'),n=$(f.id+'-n'),touch=()=>{if(LUNG.includes(f.id)||SET.includes(f.id))st.pre='custom'};
+ r.addEventListener('input',()=>{st[f.id]=+r.value;n.value=+(+r.value).toFixed(f.d);touch();update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[f.id]=v;r.value=v;touch();update()}});
+ n.addEventListener('blur',()=>sync(f));
+}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;st.mode=b.dataset.m;update()});
+$('sexes').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st.sex=b.dataset.s;update()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);syncAll();update()});
+
+// Formatting
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+const pars=()=>({mode:st.mode,C:st.c/1000,R:st.r,VT:st.vt/1000,dP:st.dp,rr:st.rr,ti:st.ti,pause:st.pause,peep:st.peep});
+
+// Waveforms
+let W=null;
+function drawWave(){
+ const fig=$('wfig'),svg=$('wave');if(!W)return;const Wd=fig.clientWidth,H=fig.clientHeight;if(!Wd||!H)return;
+ const o=W.o,L=48,R=10,T=20,B=24,gap=30,ph=(H-T-B-2*gap)/3,tmax=2*o.T,x=t=>L+(Wd-L-R)*t/tmax;
+ const N=360,pts=[];for(let i=0;i<=N;i++){const t=tmax*i/N,s=o.at(t%o.T-(i===N?1e-9:0));pts.push([t,s])}
+ const pmax=Math.max(o.peak,o.plat)*1.12,qmax=Math.max(o.pif,o.pef)*60*1.15,vmax=o.Vei*1000*1.15;
+ const P=[{lab:'Pressure, cmH₂O',lo:0,hi:pmax,ser:[[s=>s.P,'var(--ink)',2.2,''],[s=>s.A,'var(--alk)',1.6,'5 4']],line:W.peep},
+  {lab:'Flow, L/min',lo:-qmax,hi:qmax,ser:[[s=>s.Q*60,'var(--ink)',2.2,'']],line:0},
+  {lab:'Volume, mL',lo:0,hi:vmax,ser:[[s=>s.V*1000,'var(--ink)',2.2,'']],line:o.Vee>0.0005?o.Vee*1000:null}];
+ let out='';
+ P.forEach((p,i)=>{const top=T+i*(ph+gap),y=v=>top+ph*(p.hi-v)/(p.hi-p.lo);
+  out+=`<rect x="${L}" y="${top}" width="${Wd-L-R}" height="${ph}" fill="none" stroke="var(--rule)"/>`;
+  for(const t of ticks(p.lo,p.hi,Wd<420?2:3))out+=`<line x1="${L}" x2="${Wd-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+  if(p.line!=null)out+=`<line x1="${L}" x2="${Wd-R}" y1="${y(p.line)}" y2="${y(p.line)}" stroke="var(--mute)" stroke-dasharray="2 4"/>`;
+  for(const [f,c,w,d] of p.ser)out+=`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} stroke-linejoin="round" points="${pts.map(([t,s])=>x(t).toFixed(1)+','+y(Math.max(p.lo,Math.min(p.hi,f(s)))).toFixed(1)).join(' ')}"/>`;
+  out+=`<text x="${L}" y="${top-7}" font-size="12" fill="var(--mute)">${p.lab}</text>`;
+ });
+ for(const t of ticks(0,tmax,Wd<420?4:8))out+=`<text x="${x(t)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${+t.toFixed(2)} s</text>`;
+ svg.innerHTML=out;
+}
+// Pressure–volume energy diagram
+function drawPV(){
+ const fig=$('pfig'),svg=$('pv');if(!W)return;const Wd=fig.clientWidth,H=fig.clientHeight;if(!Wd||!H)return;
+ const o=W.o,p=W.p,VT=o.VT*1000,L=52,R=12,T=10,B=30,xmax=Math.max(o.peak,1)*1.08,ymax=VT*1.1;
+ const x=v=>L+(Wd-L-R)*v/xmax,y=v=>T+(H-T-B)*(ymax-v)/ymax,pt=(a,b)=>x(a).toFixed(1)+','+y(b).toFixed(1);
+ const pe=o.peepTot,el=o.dP,top=p.mode==='vc'?o.F*p.R:0;
+ let s='';
+ for(const t of ticks(0,xmax,Wd<420?4:6))s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H-B}" stroke="var(--rule)"/><text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ for(const t of ticks(0,ymax,4))s+=`<text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ s+=`<polygon points="${pt(0,0)} ${pt(pe,0)} ${pt(pe,VT)} ${pt(0,VT)}" fill="var(--alk-s)"/>`;
+ s+=`<polygon points="${pt(pe,0)} ${pt(pe+el,VT)} ${pt(pe,VT)}" fill="var(--alk)"/>`;
+ const res=p.mode==='vc'?`${pt(pe,0)} ${pt(pe+top,0)} ${pt(pe+top+el,VT)} ${pt(pe+el,VT)}`:`${pt(pe,0)} ${pt(o.peak,0)} ${pt(o.peak,VT)} ${pt(pe+el,VT)}`;
+ s+=`<polygon points="${res}" fill="var(--lac)" opacity=".85"/>`;
+ const loop=p.mode==='vc'?[[p.peep,0],[pe+top,0],[o.peak,VT],[o.plat,VT],[p.peep,VT],[p.peep,0]]:[[p.peep,0],[o.peak,0],[o.peak,VT],[p.peep,VT],[p.peep,0]];
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" points="${loop.map(([a,b])=>pt(a,b)).join(' ')}"/>`;
+ s+=`<line x1="${x(pe)}" y1="${y(0)}" x2="${x(pe+el)}" y2="${y(VT)}" stroke="var(--ink)" stroke-dasharray="4 4"/>`;
+ s+=`<text x="${(L+Wd-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">airway pressure, cmH₂O</text>`;
+ s+=`<text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">volume, mL</text>`;
+ svg.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>{drawWave();drawPV()});ro.observe($('wfig'));ro.observe($('pfig'));
+
+function update(){
+ save();
+ const p=pars(),o=vent(p),kg=pbw(st.sex,st.ht),vtkg=o.VT*1000/kg;
+ for(const c of $('modes').children)c.setAttribute('aria-pressed',String(c.dataset.m===st.mode));
+ for(const c of $('presets').children)c.setAttribute('aria-pressed',String(c.dataset.p===st.pre));
+ for(const c of $('sexes').children)c.setAttribute('aria-pressed',String(c.dataset.s===st.sex));
+ for(const f of VF)if(f.m)$(f.id+'-f').hidden=f.m!==st.mode;
+ $('vt-ref').textContent=`${n1(vtkg)} mL/kg predicted body weight`;
+ $('dp-ref').textContent=`Delivers ${n0(o.VT*1000)} mL, ${n1(vtkg)} mL/kg predicted body weight.`;
+ $('rr-ref').textContent=`One breath every ${n2(o.T)} s.`;
+ $('ti-ref').textContent=o.clamped?`Capped at ${n2(o.ti)} s to leave 0.1 s for expiration.`:`I:E 1:${n1(o.te/o.ti)}; ${n2(o.te)} s to breathe out.`;
+ $('pause-ref').textContent=`Flow runs for ${n2(o.tf||0)} s at ${n0((o.F||0)*60)} L/min.`;
+ $('ht-ref').textContent=`Predicted body weight ${n1(kg)} kg.`;
+
+ const hi={plat:o.plat>LIM.plat,dP:o.dP>LIM.dP,MP:o.MP>LIM.MP};
+ const cell=(v,l,h)=>`<div><b${h?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=(st.mode==='vc'?cell(n0(o.peak),'Peak, cmH₂O'):cell(n0(o.VT*1000),'Tidal vol., mL',vtkg>LIM.vtkg))+cell(n0(o.plat),'Plateau',hi.plat)+cell(n1(o.dP),'Driving pressure',hi.dP)+cell(n1(o.MP),'Power, J/min',hi.MP)+cell(n1(o.peepTot),'Total PEEP',o.ipeep>=1);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const issues=[];
+ if(hi.plat)issues.push(`plateau ${n0(o.plat)} > ${LIM.plat} cmH₂O`);
+ if(hi.dP)issues.push(`driving pressure ${n1(o.dP)} > ${LIM.dP} cmH₂O`);
+ if(hi.MP)issues.push(`power ${n1(o.MP)} > ${LIM.MP} J/min`);
+ if(vtkg>LIM.vtkg)issues.push(`tidal volume ${n1(vtkg)} > ${LIM.vtkg} mL/kg`);
+ if(o.ipeep>=1)issues.push(`intrinsic PEEP ${n1(o.ipeep)} cmH₂O`);
+ const vd=$('verdict');vd.className='verdict'+(issues.length?' a':'');
+ const pc=x=>Math.round(100*x/o.MP);
+ vd.innerHTML=(issues.length?'Watch: '+issues.join('; '):'Within the usual lung-protective limits')+`<small>${n1(o.MP)} J/min: ${pc(o.cs)}% PEEP, ${pc(o.ce)}% tidal inflation, ${pc(o.cr)}% airway resistance</small>`;
+
+ W={o,p,peep:st.peep};drawWave();drawPV();
+ const w=[];
+ if(o.clamped)w.push('The inspiratory time is longer than the breath allows at this rate; it has been capped.');
+ if(st.mode==='vc'&&o.tf<=0.1+1e-9&&st.pause>0)w.push('The pause takes almost all of the inspiratory time, so flow is very high.');
+ if(o.peak>60)w.push('Peak pressure is above 60 cmH₂O. A real ventilator would cut inspiration short at its high-pressure limit; this linear model has no limit, so treat these numbers as a thought experiment.');
+ if(o.te<3*o.tau)w.push(`Expiration lasts ${n2(o.te)} s, ${n1(o.te/o.tau)} time constants; the lungs need about three (${n2(3*o.tau)} s) to empty, so gas is trapped.`);
+ $('warn').innerHTML=w.map(x=>`<p class="warn">${x}</p>`).join('');
+
+ const rows=[['PEEP (static)',o.cs,'var(--alk-s)','PEEP'],['Tidal inflation',o.ce,'var(--alk)','tidal inflation'],['Airway resistance',o.cr,'var(--lac)','airway resistance']];
+ $('parts').innerHTML=rows.map(([l,v,c])=>`<div class="br"><span class="l">${l}</span><div class="tr"><i style="left:0;width:${Math.max(0,v/o.MP*100)}%;background:${c}"></i></div><span class="v">${n1(v)} J/min</span></div>`).join('')+
+  `<div class="br big"><span class="l">Total</span><div class="tr"><i style="left:0;width:100%;background:var(--ink)"></i></div><span class="v">${n1(o.MP)} J/min</span></div>`;
+
+ // Explanation
+ let s1=`Each breath delivers <b>${fx(o.W,2)} J</b>; at ${st.rr} breaths a minute that is <b>${n1(o.MP)} J/min</b>. `;
+ s1+=`The PEEP rectangle is the static part: ${n0(o.VT*1000)} mL pushed in on top of ${n1(o.peepTot)} cmH₂O of total PEEP. The triangle is the energy that inflates the lungs, half the tidal volume times the driving pressure of ${n1(o.dP)} cmH₂O. The resistive band is energy lost driving gas through the airways and tube`;
+ s1+=st.mode==='vc'?` at ${n0(o.F*60)} L/min.`:`, which is largest early in the breath when flow peaks at ${n0(o.pif*60)} L/min.`;
+ let s2='';
+ if(o.ipeep>=0.5)s2=`Expiration lasts ${n2(o.te)} s, only ${n1(o.te/o.tau)} time constants (resistance × compliance = ${n2(o.tau)} s), so ${n0(o.Vee*1000)} mL is still in the lungs when the next breath starts. That adds ${n1(o.ipeep)} cmH₂O of intrinsic PEEP, which raises every pressure and the static power${st.mode==='pc'?' and, in pressure control, shrinks the tidal volume':''}. Plateau minus the set PEEP would read ${n1(o.dPset)} cmH₂O, not the true ${n1(o.dP)}.`;
+ else s2=`Expiration lasts ${n1(o.te/o.tau)} time constants (resistance × compliance = ${n2(o.tau)} s), enough for the lungs to empty to the set PEEP.`;
+ const big=rows.slice().sort((a,b)=>b[1]-a[1])[0][3];
+ const s3=`The largest share here is ${big}. Power rises with the square of tidal volume, driving pressure and flow, roughly linearly with PEEP, and more than linearly with rate, because faster breathing also means faster flow.`;
+ $('story').innerHTML=`<p>${s1}</p><p>${s2}</p><p>${s3}</p>`;
+
+ // Sensitivities
+ const tries=[st.mode==='vc'?['Tidal volume +50 mL',{VT:p.VT+0.05}]:['Pressure +2 cmH₂O',{dP:p.dP+2}],['Rate +4/min',{rr:p.rr+4}],['PEEP +2 cmH₂O',{peep:p.peep+2}],['Insp. time +0.2 s',{ti:p.ti+0.2}],['Resistance halved',{R:p.R/2}]];
+ const D=tries.map(([l,ch])=>[l,vent({...p,...ch}).MP-o.MP]);
+ const lim=Math.max(2,Math.ceil(Math.max(...D.map(r=>Math.abs(r[1])))/2)*2);
+ $('sens').innerHTML=D.map(([l,v])=>{const w=Math.min(Math.abs(v)/lim,1)*50,c=v>0?'var(--acid)':'var(--alk)';
+  return `<div class="br"><span class="l">${l}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${Math.abs(v)<0.05?'0':sgn(v,1)} J/min</span></div>`}).join('');
+ $('sAxis').innerHTML=[-lim,-lim/2,0,lim/2,lim].map(x=>`<span>${x===0?'0':sgn(x,0)}</span>`).join('');
+
+ // Equations
+ const E=[['Area under the simulated breath × rate','reference',o.MP]];
+ E.push(['Gattinoni 2016 equation','0.098·RR·{VT²·[½E + RR(1+I:E)/(60·I:E)·R] + VT·PEEP}',o.gatt]);
+ if(st.mode==='vc'){E.push(['Simplified, from ventilator readings','0.098·RR·VT·(Ppeak − ½ΔP)',o.simple]);E.push(['Giosa 2019 surrogate','VE·(Ppeak + PEEP + F/6) ÷ 20',o.giosa])}
+ else E.push(['Becher 2019, pressure control','0.098·RR·VT·(ΔPinsp + PEEP)',o.becher]);
+ $('eq').innerHTML='<thead><tr><th>Method</th><th>J/min</th><th>Difference</th></tr></thead><tbody>'+E.map(([l,f,v],i)=>`<tr><td>${l}<span class="fm">${f}</span></td><td>${n1(v)}</td><td>${i?sgn(v-o.MP,1):''}</td></tr>`).join('')+'</tbody>';
+ const notes=[];
+ if(st.mode==='vc'&&o.pause>0)notes.push('The Gattinoni equation assumes flow lasts the whole inspiratory time; with a pause the real flow is faster, so it underestimates the resistive part.');
+ if(o.ipeep>=0.2)notes.push('The published equations use the set PEEP and so miss intrinsic PEEP.');
+ if(st.mode==='vc')notes.push('Giosa\'s surrogate replaces the resistive term with a fixed function of flow; it comes within about 2% when resistance is near 10 cmH₂O/L/s.');
+ else notes.push('In pressure control with an instant pressure rise, Becher\'s formula is exact; ramps make it overestimate.');
+ $('eqNote').textContent=notes.join(' ');
+
+ const T=[['Predicted body weight','kg',n1(kg)],['Tidal volume','mL/kg',n1(vtkg)],['Minute ventilation','L/min',n1(o.ve)],['I:E','',`1:${n1(o.te/o.ti)}`],
+  ['Time constant (R × C)','s',n2(o.tau)],['Expiratory time','s',`${n2(o.te)} (${n1(o.te/o.tau)} τ)`],['Peak inspiratory flow','L/min',n0(o.pif*60)],['Peak expiratory flow','L/min',n0(o.pef*60)],
+  ['Peak pressure','cmH₂O',n1(o.peak)],['Plateau pressure','cmH₂O',n1(o.plat)],['Mean airway pressure','cmH₂O',n1(o.mean)],['Trapped volume','mL',n0(o.Vee*1000)],['Intrinsic PEEP','cmH₂O',n1(o.ipeep)],
+  ['Driving pressure (VT ÷ C)','cmH₂O',n1(o.dP)],['Plateau − set PEEP','cmH₂O',n1(o.dPset)],['Energy per breath','J',fx(o.W,3)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

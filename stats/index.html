@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Statistics for intensive care, live: what a test result means, how big a trial must be, and how fragile a significant result is.">
+<title>Evidence and statistics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and exact; numbers people misread at the bedside and in journal club.
+   IDEA: probability after a test, the size a trial needs, and how few events a p-value rests on.
+   PICTURE: 100 patients as dots; required sample size against effect; a 2×2 table nudged until p crosses 0.05.
+   COLOUR and TYPE: shared tokens; red for disease or events, blue for the test or treatment; IBM Plex Sans and Serif.
+   LAYOUT: three tabs; controls left, results right; phones stack. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 0}
+.tabs .chip{font-size:15px;padding:9px 16px}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true],.chip[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 3.6em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:280px;margin:4px 0}
+.fig.dots{height:auto;aspect-ratio:2/1;max-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+td.hl{font-weight:600;color:var(--acid)}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Evidence and statistics, live</h1>
+  <p>Three things that are easy to misjudge: what a test result does to the probability of disease, how many patients a trial needs to detect a realistic effect, and how many events a "significant" result rests on.</p>
+  <div class="tabs" role="tablist" id="tabs"><button class="chip" role="tab" data-t="dx">Diagnostic test</button><button class="chip" role="tab" data-t="n">Trial size</button><button class="chip" role="tab" data-t="fi">Fragility</button></div>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div data-tab="dx"><h3>Test</h3><div class="chips sm" id="dxp"></div><div id="f-dx"></div></div>
+  <div data-tab="n"><h3>Trial</h3><div id="f-n"></div>
+   <div class="ref" style="margin-top:10px">Significance level (two-sided)</div><div class="chips sm" id="alpha"><button class="chip" data-a="0.05">0.05</button><button class="chip" data-a="0.01">0.01</button></div>
+   <div class="ref" style="margin-top:6px">Power</div><div class="chips sm" id="power"><button class="chip" data-p="0.8">80%</button><button class="chip" data-p="0.9">90%</button></div></div>
+  <div data-tab="fi"><h3>Treatment arm</h3><div id="f-fa"></div><h3>Control arm</h3><div id="f-fb"></div></div>
+ </section>
+
+ <section class="res">
+  <div data-tab="dx">
+   <div class="strip" id="dxStrip"></div>
+   <div class="verdict" id="dxV" aria-live="polite"></div>
+   <h3>100 patients like this one</h3>
+   <div class="fig dots" id="dfig"><svg id="dots" role="img" aria-label="100 patients by disease and test result"></svg></div>
+   <div class="key"><span><i style="background:var(--acid)"></i>disease, test positive</span><span><i style="border:2px solid var(--acid)"></i>disease, test negative</span><span><i style="background:var(--alk)"></i>no disease, test positive</span><span><i style="background:var(--grey)"></i>no disease, test negative</span></div>
+   <h3>Probability after the test, for any probability before it</h3>
+   <div class="fig" id="ffig"><svg id="fag" role="img" aria-label="Post-test against pre-test probability"></svg></div>
+   <div class="key"><span><b style="border-color:var(--acid)"></b>after a positive result</span><span><b style="border-color:var(--alk)"></b>after a negative result</span><span><b class="d" style="border-color:var(--mute)"></b>no information</span></div>
+   <div class="txt" id="dxStory"></div>
+  </div>
+
+  <div data-tab="n">
+   <div class="strip" id="nStrip"></div>
+   <div class="verdict" id="nV"></div>
+   <h3>Patients per arm needed, against the absolute risk reduction you hope to detect</h3>
+   <div class="fig" id="nfig"><svg id="ncurve" role="img" aria-label="Sample size against absolute risk reduction"></svg></div>
+   <div class="key"><span><b style="border-color:var(--ink)"></b>needed per arm</span><span><b class="d" style="border-color:var(--alk)"></b>patients you can recruit per arm</span></div>
+   <div class="txt" id="nStory"></div>
+  </div>
+
+  <div data-tab="fi">
+   <div class="strip" id="fStrip"></div>
+   <div class="verdict" id="fV"></div>
+   <h3>Adding events to the arm with fewer, one patient at a time</h3>
+   <div class="scroll"><table id="fTbl"></table></div>
+   <div class="txt" id="fStory"></div>
+  </div>
+
+  <details class="about"><summary>Methods</summary><ul>
+   <li>Post-test odds = pre-test odds × likelihood ratio; LR+ = sensitivity ÷ (1 − specificity), LR− = (1 − sensitivity) ÷ specificity. Sensitivity and specificity are taken as fixed, which they often are not across settings.</li>
+   <li>Sample size for two proportions, two-sided, without continuity correction (Fleiss): n = [z<sub>α/2</sub>√(2p̄q̄) + z<sub>β</sub>√(p₁q₁ + p₂q₂)]² ÷ (p₁ − p₂)², per arm.</li>
+   <li>Fisher's exact test, two-sided, summing all tables as or less likely than the one observed. Fragility index after Walsh: in the arm with fewer events, patients without an event are switched to events one at a time until p reaches 0.05 or more.</li>
+   <li>Confidence intervals for the relative risk are on the log scale; for the risk difference they are Wald intervals.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Sources.</b> Procalcitonin for sepsis, pooled sensitivity 0.77 and specificity 0.79: Wacker et al., Lancet Infect Dis 2013 (<a href="https://doi.org/10.1016/S1473-3099(12)70323-7">doi</a>). Pre-test to post-test nomogram: Fagan, N Engl J Med 1975 (<a href="https://doi.org/10.1056/NEJM197507312930513">doi</a>). Power in ICU trials: Harhay et al., Am J Respir Crit Care Med 2014 (<a href="https://doi.org/10.1164/rccm.201401-0056CP">doi</a>). Fragility index: Walsh et al., J Clin Epidemiol 2014 (<a href="https://doi.org/10.1016/j.jclinepi.2013.10.019">doi</a>); in multicentre critical care trials: Ridgeon et al., Crit Care Med 2016 (<a href="https://doi.org/10.1097/CCM.0000000000001670">doi</a>). For education.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const Phi=z=>{const t=1/(1+0.2316419*Math.abs(z)),d=0.3989422804014327*Math.exp(-z*z/2),p=d*t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return z>0?1-p:p};
+function Pinv(p){ // Acklam's inverse normal
+ const a=[-3.969683028665376e1,2.209460984245205e2,-2.759285104469687e2,1.383577518672690e2,-3.066479806614716e1,2.506628277459239],
+  b=[-5.447609879822406e1,1.615858368580409e2,-1.556989798598866e2,6.680131188771972e1,-1.328068155288572e1],
+  c=[-7.784894002430293e-3,-3.223964580411365e-1,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+  d=[7.784695709041462e-3,3.224671290700398e-1,2.445134137142996,3.754408661907416],pl=0.02425;
+ if(p<pl){const q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ if(p>1-pl){const q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ const q=p-0.5,r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+function dx(pre,se,sp){const lp=se/(1-sp),ln=(1-se)/sp,o=pre/(1-pre),pos=o*lp/(1+o*lp),neg=o*ln/(1+o*ln);return{lp,ln,pos,neg,ppv:pos,npv:1-neg,tp:pre*se,fn:pre*(1-se),fp:(1-pre)*(1-sp),tn:(1-pre)*sp}}
+function nPerArm(p1,p2,alpha,power){const za=Pinv(1-alpha/2),zb=Pinv(power),pb=(p1+p2)/2;return(za*Math.sqrt(2*pb*(1-pb))+zb*Math.sqrt(p1*(1-p1)+p2*(1-p2)))**2/(p1-p2)**2}
+function powerFor(p1,p2,alpha,n){const za=Pinv(1-alpha/2),pb=(p1+p2)/2;return Phi((Math.abs(p1-p2)*Math.sqrt(n)-za*Math.sqrt(2*pb*(1-pb)))/Math.sqrt(p1*(1-p1)+p2*(1-p2)))}
+function detectable(p1,alpha,power,n){let lo=1e-6,hi=p1-1e-6;if(nPerArm(p1,p1-hi,alpha,power)>n)return null;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(nPerArm(p1,p1-m,alpha,power)>n)lo=m;else hi=m}return hi}
+let LF=[0];const lf=n=>{while(LF.length<=n)LF.push(LF[LF.length-1]+Math.log(LF.length));return LF[n]};
+const lC=(n,k)=>lf(n)-lf(k)-lf(n-k);
+function fisher(a,n1,c,n2){ // two-sided p for events a/n1 vs c/n2
+ const k=a+c,N=n1+n2,lo=Math.max(0,k-n2),hi=Math.min(k,n1),base=lC(N,k),lp=x=>lC(n1,x)+lC(n2,k-x)-base,obs=lp(a);
+ let p=0;for(let x=lo;x<=hi;x++){const v=lp(x);if(v<=obs+1e-7)p+=Math.exp(v)}return Math.min(1,p);
+}
+function fragility(a,n1,c,n2){
+ const p0=fisher(a,n1,c,n2),steps=[[a,c,p0]];if(p0>=0.05)return{p0,fi:null,steps};
+ let A=a,C=c,i=0;const treatFewer=a<=c;
+ while(i<10000){if(treatFewer){if(A>=n1)break;A++}else{if(C>=n2)break;C++}i++;const p=fisher(A,n1,C,n2);steps.push([A,C,p]);if(p>=0.05)return{p0,fi:i,steps,arm:treatFewer?'treatment':'control'}}
+ return{p0,fi:null,steps,arm:treatFewer?'treatment':'control'};
+}
+function effect(a,n1,c,n2){const r1=a/n1,r2=c/n2,arr=r2-r1,sd=Math.sqrt(r1*(1-r1)/n1+r2*(1-r2)/n2);
+ const z=a===0||c===0||a===n1||c===n2,h=z?0.5:0,A=a+h,C=c+h,N1=n1+2*h,N2=n2+2*h,rr=(A/N1)/(C/N2),se=Math.sqrt(1/A-1/N1+1/C-1/N2); // Haldane correction for zero cells
+ return{r1,r2,rr,zero:z,rrLo:Math.exp(Math.log(rr)-1.96*se),rrHi:Math.exp(Math.log(rr)+1.96*se),arr,arrLo:arr-1.96*sd,arrHi:arr+1.96*sd,nnt:arr!==0?1/arr:Infinity}}
+// MODEL END
+
+const DXP={pct:{n:'Procalcitonin, sepsis',v:{pre:30,se:77,sp:79}},screen:{n:'Screening a rare condition',v:{pre:1,se:95,sp:95}},rule:{n:'Ruling out',v:{pre:15,se:98,sp:40}}};
+const F={
+ pre:{l:'Probability before the test',u:'%',min:0.1,max:99,s:0.1,d:1,g:'dx',ref:'Prevalence among patients like this one, or your clinical estimate.'},
+ se:{l:'Sensitivity',u:'%',min:1,max:99.9,s:0.1,d:1,g:'dx'},sp:{l:'Specificity',u:'%',min:1,max:99.9,s:0.1,d:1,g:'dx'},
+ p1:{l:'Control event rate',u:'%',min:2,max:80,s:0.5,d:1,g:'n',ref:'For example 28-day mortality in the control arm.'},
+ rrr:{l:'Relative risk reduction hoped for',u:'%',min:2,max:60,s:0.5,d:1,g:'n'},
+ have:{l:'Patients you can recruit per arm',u:'',min:50,max:10000,s:10,d:0,g:'n'},
+ a:{l:'Events',u:'',min:0,max:5000,s:1,d:0,g:'fa'},n1:{l:'Patients',u:'',min:2,max:10000,s:1,d:0,g:'fa'},
+ c:{l:'Events',u:'',min:0,max:5000,s:1,d:0,g:'fb'},n2:{l:'Patients',u:'',min:2,max:10000,s:1,d:0,g:'fb'},
+};
+const $=id=>document.getElementById(id);
+const st={tab:'dx',dxp:'pct',pre:30,se:77,sp:79,p1:30,rrr:15,have:500,alpha:0.05,power:0.8,a:45,n1:300,c:66,n2:300};
+try{const s=JSON.parse(localStorage.getItem('stats-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(['dx','n','fi'].includes(s.tab))st.tab=s.tab;if(s.dxp==='custom'||DXP[s.dxp])st.dxp=s.dxp;if(s.alpha===0.01)st.alpha=0.01;if(s.power===0.9)st.power=0.9;}}catch(e){}
+const save=()=>{try{localStorage.setItem('stats-1',JSON.stringify(st))}catch(e){}};
+
+for(const g of ['dx','n','fa','fb'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('dxp').innerHTML=Object.entries(DXP).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=st[k];const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=+r.value;n.value=+(+r.value).toFixed(f.d);if(f.g==='dx')st.dxp='custom';update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=v;if(f.g==='dx')st.dxp='custom';update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;st.tab=b.dataset.t;update()});
+$('dxp').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.dxp=b.dataset.p;Object.assign(st,DXP[st.dxp].v);syncAll();update()});
+$('alpha').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;st.alpha=+b.dataset.a;update()});
+$('power').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.power=+b.dataset.p;update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const pc=(x,d)=>fx(x*100,d==null?(x<0.1?1:0):d)+'%';
+const pF=p=>p<0.001?'&lt;0.001':p<0.1?p.toFixed(4):p.toFixed(2);
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+
+let D=null,NC=null;
+function drawDots(){
+ const fig=$('dfig'),svg=$('dots');if(!D)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const cols=20,rows=5,cw=W/cols,ch=H/rows,r=Math.min(cw,ch)*0.36;
+ const counts=[['tp',D.tp],['fn',D.fn],['fp',D.fp],['tn',D.tn]].map(([k,v])=>[k,v*100]);
+ let fl=counts.map(([k,v])=>[k,Math.floor(v)]),left=100-fl.reduce((t,c)=>t+c[1],0);
+ const rem=counts.map(([k,v],i)=>[i,v-Math.floor(v)]).sort((a,b)=>b[1]-a[1]);for(let i=0;i<left;i++)fl[rem[i][0]][1]++;
+ const seq=[];for(const [k,c] of fl)for(let i=0;i<c;i++)seq.push(k);
+ let s='';seq.forEach((k,i)=>{const cx=(i%cols+0.5)*cw,cy=(Math.floor(i/cols)+0.5)*ch;
+  s+=k==='tp'?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--acid)"/>`:k==='fn'?`<circle cx="${cx}" cy="${cy}" r="${r-1.5}" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`:k==='fp'?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--alk)"/>`:`<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--grey)"/>`});
+ svg.innerHTML=s;
+}
+function drawFagan(){
+ const fig=$('ffig'),svg=$('fag');if(!D)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=44,R=12,T=10,B=30,x=v=>L+(W-L-R)*v,y=v=>T+(H-T-B)*(1-v);
+ let s='';for(const t of [0,0.25,0.5,0.75,1])s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t*100}%</text><text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${t*100}%</text>`;
+ s+=`<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="var(--mute)" stroke-dasharray="5 4"/>`;
+ const curve=f=>Array.from({length:101},(_,i)=>{const p=i/100,o=p/(1-p+1e-12),q=Number.isFinite(o)?o*f/(1+o*f):1;return x(p).toFixed(1)+','+y(Math.min(1,q)).toFixed(1)}).join(' ');
+ s+=`<polyline fill="none" stroke="var(--acid)" stroke-width="2.4" points="${curve(D.lp)}"/><polyline fill="none" stroke="var(--alk)" stroke-width="2.4" points="${curve(D.ln)}"/>`;
+ s+=`<line x1="${x(D.pre)}" x2="${x(D.pre)}" y1="${y(0)}" y2="${y(Math.max(D.pos,D.pre))}" stroke="var(--mute)" stroke-dasharray="2 4"/><circle cx="${x(D.pre)}" cy="${y(D.pos)}" r="6" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/><circle cx="${x(D.pre)}" cy="${y(D.neg)}" r="6" fill="var(--bg)" stroke="var(--alk)" stroke-width="3"/>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">probability before the test</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">after</text>`;
+ svg.innerHTML=s;
+}
+function drawN(){
+ const fig=$('nfig'),svg=$('ncurve');if(!NC)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=56,R=12,T=10,B=30,{pts,arr,need,have,xmax}=NC,ymax=Math.max(1000,Math.min(Math.max(need,have)*1.6,20000));
+ const x=v=>L+(W-L-R)*v/xmax,y=v=>T+(H-T-B)*(1-Math.min(v,ymax)/ymax);
+ let s='';for(const t of ticks(0,ymax,5))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t>=1000?(t/1000)+'k':t}</text>`;
+ for(const t of ticks(0,xmax,6))s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${+(t*100).toFixed(1)}%</text>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y(have)}" y2="${y(have)}" stroke="var(--alk)" stroke-width="2" stroke-dasharray="6 4"/>`;
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.6" points="${pts.filter(p=>p[1]<=ymax*1.2).map(([a,b])=>x(a).toFixed(1)+','+y(b).toFixed(1)).join(' ')}"/>`;
+ if(need<=ymax)s+=`<circle cx="${x(arr)}" cy="${y(need)}" r="6" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">absolute risk reduction</text>`;
+ svg.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>{drawDots();drawFagan();drawN()});ro.observe($('dfig'));ro.observe($('ffig'));ro.observe($('nfig'));
+
+function update(){
+ save();
+ for(const b of $('tabs').children)b.setAttribute('aria-selected',String(b.dataset.t===st.tab));
+ for(const el of document.querySelectorAll('[data-tab]'))el.hidden=el.dataset.tab!==st.tab;
+ for(const b of $('dxp').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.dxp));
+ for(const b of $('alpha').children)b.setAttribute('aria-pressed',String(+b.dataset.a===st.alpha));
+ for(const b of $('power').children)b.setAttribute('aria-pressed',String(+b.dataset.p===st.power));
+
+ // Diagnostic test
+ const pre=st.pre/100,o=dx(pre,st.se/100,st.sp/100);D={...o,pre};drawDots();drawFagan();
+ $('dxStrip').innerHTML=cell(pc(o.pos),'If positive')+cell(pc(o.neg),'If negative')+cell(n1(o.lp),'LR+')+cell(n2(o.ln),'LR−');
+ const fpShare=o.fp/(o.tp+o.fp);
+ $('dxV').className='verdict'+(o.pos<0.5?' a':'');
+ $('dxV').innerHTML=`A positive result takes ${pc(pre)} to ${pc(o.pos)}; a negative one to ${pc(o.neg)}<small>${o.pos<0.5?`Most positives are false: ${n0(fpShare*100)} of every 100 positive results come from patients without the disease.`:`Of 100 positive results, ${n0((1-fpShare)*100)} are true.`}</small>`;
+ const rnd=v=>Math.round(v*1000);
+ $('dxStory').innerHTML=`<p>Of 1000 patients like this, ${rnd(o.tp+o.fn)} have the disease. The test finds ${rnd(o.tp)} of them and misses ${rnd(o.fn)}. Among the ${rnd(o.fp+o.tn)} without it, ${rnd(o.fp)} test positive anyway. So ${rnd(o.tp)} of the ${rnd(o.tp+o.fp)} positives are real: the positive predictive value is ${pc(o.ppv)}, and the negative predictive value ${pc(o.npv)}.</p><p>A likelihood ratio above 10 or below 0.1 usually changes management; between 0.5 and 2 a result rarely does. Here LR+ is ${n1(o.lp)} and LR− ${n2(o.ln)}. ${st.dxp==='pct'?'These are the pooled values from Wacker\'s meta-analysis: useful, but no test that rules sepsis in or out on its own.':''}</p>`;
+
+ // Trial size
+ const p1=st.p1/100,p2=p1*(1-st.rrr/100),arr=p1-p2,need=nPerArm(p1,p2,st.alpha,st.power),pw=powerFor(p1,p2,st.alpha,st.have),det=detectable(p1,st.alpha,st.power,st.have);
+ $('nStrip').innerHTML=cell(n0(Math.ceil(need)),'Needed per arm')+cell(n0(Math.ceil(need)*2),'Total')+cell(pc(pw),'Power with yours',pw<st.power)+cell(det!=null?pc(det,1):'—','Detectable ARR');
+ $('nV').className='verdict'+(pw<st.power?' a':'');
+ $('nV').innerHTML=`${pw<st.power?'Underpowered':'Adequately powered'}: ${n0(st.have)} per arm gives ${pc(pw)} power<small>To detect ${pc(p1,1)} → ${pc(p2,1)} (absolute reduction ${pc(arr,1)}, number needed to treat ${n0(1/arr)}) with ${st.power*100}% power at α ${st.alpha}, you need ${n0(Math.ceil(need))} per arm.</small>`;
+ const xmax=Math.min(p1*0.6,0.3),pts=Array.from({length:80},(_,i)=>{const a=xmax*(i+1)/80;return[a,nPerArm(p1,p1-a,st.alpha,st.power)]});
+ NC={pts,arr,need,have:st.have,xmax};drawN();
+ $('nStory').innerHTML=`<p>Halving the effect you hope to find roughly quadruples the sample size. With ${n0(st.have)} patients per arm, the smallest absolute reduction this trial could reliably detect is ${det!=null?pc(det,1):'beyond the plotted range'}${det!=null?`, a relative reduction of ${pc(det/p1)}`:''}.</p><p>Harhay and colleagues found that only 13 of 34 ICU mortality trials (38%) recruited enough patients to detect an absolute mortality reduction of 10% or less, and many saw control-arm mortality differ from what they had assumed by 7.5% or more, which changes the power the trial actually had.</p>`;
+
+ // Fragility
+ const a=Math.min(st.a,st.n1),c=Math.min(st.c,st.n2),e=effect(a,st.n1,c,st.n2),fr=fragility(a,st.n1,c,st.n2);
+ $('fStrip').innerHTML=cell(pF(fr.p0),'Fisher p')+cell(fr.fi!=null?n0(fr.fi):'—','Fragility index',fr.fi!=null&&fr.fi<=3)+cell(n2(e.rr),'Relative risk')+cell(Number.isFinite(e.nnt)?n0(Math.abs(e.nnt)):'—',e.nnt>0?'Number needed to treat':'Number needed to harm');
+ const fv=$('fV');fv.className='verdict'+(fr.fi!=null&&fr.fi<=3?' a':'');
+ fv.innerHTML=fr.p0>=0.05?`Not significant (p ${pF(fr.p0)}): the fragility index does not apply<small>Risk ${pc(e.r1,1)} vs ${pc(e.r2,1)}; relative risk ${n2(e.rr)} (95% CI ${n2(e.rrLo)} to ${n2(e.rrHi)}).</small>`:
+  `${fr.fi!=null?`Significance rests on ${fr.fi} patient${fr.fi===1?'':'s'}`:'Significance survives every switch tested'}<small>Risk ${pc(e.r1,1)} vs ${pc(e.r2,1)}; relative risk ${n2(e.rr)} (95% CI ${n2(e.rrLo)} to ${n2(e.rrHi)}${e.zero?', 0.5 added to each cell because of a zero':''}); absolute difference ${pc(e.arr,1)} (${pc(e.arrLo,1)} to ${pc(e.arrHi,1)}).</small>`;
+ const shown=fr.steps.length>14?[...fr.steps.slice(0,6),null,...fr.steps.slice(-6)]:fr.steps;
+ $('fTbl').innerHTML='<thead><tr><th>Switched</th><th>Treatment events</th><th>Control events</th><th>Fisher p</th></tr></thead><tbody>'+shown.map((r,i)=>r==null?'<tr><td>…</td><td></td><td></td><td></td></tr>':`<tr><td>${fr.steps.indexOf(r)}</td><td>${r[0]} / ${st.n1}</td><td>${r[1]} / ${st.n2}</td><td class="${r[2]>=0.05&&fr.steps.indexOf(r)>0?'hl':''}">${pF(r[2])}</td></tr>`).join('')+'</tbody>';
+ const lost=fr.fi!=null?` If more than ${fr.fi} patient${fr.fi===1?' was':'s were'} lost to follow-up, their outcomes alone could have reversed the conclusion.`:'';
+ $('fStory').innerHTML=fr.p0>=0.05?`<p>The fragility index measures how many events a significant result depends on, so it is only defined when p is below 0.05.</p>`:`<p>Switching ${fr.fi!=null?fr.fi:'many'} patient${fr.fi===1?'':'s'} in the ${fr.arm} arm from no event to an event takes p from ${pF(fr.p0)} to 0.05 or above.${lost} Walsh found a median fragility index of 8 across high-impact trials; Ridgeon found a median of 2 in multicentre critical care trials reporting a mortality effect.</p>`;
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

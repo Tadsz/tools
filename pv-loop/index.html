@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Left ventricular pressure-volume loops: preload, afterload, contractility and ventriculo-arterial coupling, simulated live.">
+<title>Pressure–volume loops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: the loop sits between two lines, the ventricle's end-systolic elastance and the arteries' effective elastance.
+   PICTURE: the PV loop with ESPVR, EDPVR and the Ea line, a kept loop for comparison, and pressures over one beat.
+   COLOUR and TYPE: shared tokens; ink loop, blue arterial, red for uncoupling; IBM Plex Sans and Serif.
+   LAYOUT: controls left, live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{border:1px solid var(--ink);background:var(--bg);border-radius:8px;padding:7px 12px;font-size:14px;min-height:38px;cursor:pointer}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 5.2em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.strip em{font-style:normal;white-space:nowrap}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0}
+.fig{position:relative;height:340px;margin:4px 0}
+.fig.sm{height:200px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:11em minmax(0,1fr) 6em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br{grid-template-columns:8em minmax(0,1fr) 5em}.br .l{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}.fig{height:300px}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Pressure–volume loops, live</h1>
+  <p>A left ventricle with a time-varying elastance pumps into a three-element model of the arteries. Change preload, afterload, contractility, diastolic stiffness and heart rate, and the loop, the blood pressure and ventriculo-arterial coupling follow.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Preload</h3><div id="f-pre"></div>
+  <h3>Afterload</h3><div id="f-aft"></div>
+  <h3>Heart</h3><div id="f-hrt"></div>
+  <div class="row"><button class="btn" id="keep">Keep this loop for comparison</button><span class="note" id="keepNote"></span></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Pressure–volume loop</h3>
+  <div class="fig" id="fig"><svg id="pv" role="img" aria-label="Left ventricular pressure-volume loop"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>this loop</span><span><b class="d" style="border-color:var(--mute)"></b>kept loop</span><span><b style="border-color:var(--acid)"></b>end-systolic (Ees)</span><span><b style="border-color:var(--alk)"></b>arterial (Ea)</span><span><b class="d" style="border-color:var(--lac)"></b>end-diastolic</span><span><i style="background:var(--alk-s)"></i>stroke work</span></div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h3>Pressures over one beat</h3>
+  <div class="fig sm" id="tfig"><svg id="tp" role="img" aria-label="Left ventricular and aortic pressure over one beat"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>left ventricle</span><span><b class="d" style="border-color:var(--alk)"></b>aorta</span><span><b class="d" style="border-color:var(--lac)"></b>left atrium</span></div>
+
+  <h2>What each change does</h2>
+  <div class="two">
+   <div><h3 style="margin-top:0">Stroke volume, mL</h3><div class="bars" id="sSV"></div></div>
+   <div><h3 style="margin-top:0">Mean arterial pressure, mmHg</h3><div class="bars" id="sMAP"></div></div>
+  </div>
+  <p class="note">One change at a time from the current loop; preload is held at the set left atrial pressure.</p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Ventricular pressure = activation × Ees × (V − V₀) + (1 − activation) × EDPVR(V), with V₀ = 10 mL and an exponential end-diastolic pressure–volume relation. Activation rises and falls as a half-cosine; time to peak shortens with heart rate.</li>
+   <li>Preload is a fixed left atrial pressure, so the right heart and the venous system are not modelled: changing afterload or rate does not feed back on filling pressure. The <a href="../guyton/">venous return page</a> covers that side.</li>
+   <li>Arteries: characteristic impedance 0.04 mmHg·s/mL in series with a compliance and a peripheral resistance draining to 5 mmHg. Valves are ideal, with small resistances.</li>
+   <li>The simulation runs beat by beat until the loop repeats. Stroke work is the loop area; potential energy is the area between the end-systolic and end-diastolic lines left of the loop; their sum is Suga's pressure–volume area.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> Time-varying elastance coupled to a three-element Windkessel, as analysed by Stergiopulos, Meister &amp; Westerhof, Am J Physiol 1996 (<a href="https://doi.org/10.1152/ajpheart.1996.270.6.H2050">doi</a>). Elastance concept: Suga, Sagawa &amp; Shoukas, Circ Res 1973 (<a href="https://doi.org/10.1161/01.res.32.3.314">doi</a>). Coupling and the stroke volume prediction SV = (EDV − V₀) × Ees/(Ees + Ea): Sunagawa et al., Am J Physiol 1983 (<a href="https://doi.org/10.1152/ajpheart.1983.245.5.H773">doi</a>). Effective arterial elastance Ea = end-systolic pressure/SV: Kelly et al., Circulation 1992 (<a href="https://doi.org/10.1161/01.cir.86.2.513">doi</a>). Stroke work and efficiency against load: Burkhoff &amp; Sagawa, Am J Physiol 1986 (<a href="https://doi.org/10.1152/ajpregu.1986.250.6.R1021">doi</a>). Coupling in critical illness: Guarracino, Baldassarri &amp; Pinsky, Crit Care 2013 (<a href="https://doi.org/10.1186/cc12522">doi</a>). For education.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const V0=10,RMV=0.01,RAV=0.003,ZC=0.04,PVEN=5,A0=0.2,BETA=0.033; // mL; mmHg·s/mL; mmHg; EDPVR scale (mmHg) and stiffness (/mL)
+const act=(t,T)=>{const tp=0.3*Math.sqrt(T),tr=0.5*tp;return t<tp?0.5*(1-Math.cos(Math.PI*t/tp)):t<tp+tr?0.5*(1+Math.cos(Math.PI*(t-tp)/tr)):0};
+// h: {ees mmHg/mL, stiff (× normal EDPVR), lap mmHg, R mmHg·s/mL, C mL/mmHg, hr /min}
+function beat(h){
+ const T=60/h.hr,dt=0.0002,n=Math.round(T/dt),A=A0*h.stiff,pass=V=>A*(Math.exp(BETA*(V-V0))-1);
+ let V=120,Pc=80,last=null,prev=null,beats=0;
+ for(let b=0;b<60;b++){
+  const r={V:new Float64Array(n),P:new Float64Array(n),Pa:new Float64Array(n)};
+  for(let i=0;i<n;i++){const e=act(i*dt,T),P=e*h.ees*(V-V0)+(1-e)*pass(V);
+   const Qm=h.lap>P?(h.lap-P)/RMV:0,Qa=P>Pc?(P-Pc)/(RAV+ZC):0;
+   r.V[i]=V;r.P[i]=P;r.Pa[i]=Pc+ZC*Qa;V+=dt*(Qm-Qa);Pc+=dt*(Qa-(Pc-PVEN)/h.R)/h.C;}
+  prev=last;last=r;beats=b+1;
+  if(prev){const mx=a=>Math.max(...a),mn=a=>Math.min(...a);if(Math.abs(mx(r.V)-mx(prev.V))<0.005&&Math.abs(mn(r.V)-mn(prev.V))<0.005&&Math.abs(r.Pa[0]-prev.Pa[0])<0.005)break}
+ }
+ const r=last,Vs=Array.from(r.V),Ps=Array.from(r.P),Pa=Array.from(r.Pa),EDV=Math.max(...Vs),ESV=Math.min(...Vs),SV=EDV-ESV;
+ let ies=0,em=-1;for(let i=0;i<n;i++){const e=Ps[i]/(Vs[i]-V0);if(e>em){em=e;ies=i}}
+ const Pes=Ps[ies],Ves=Vs[ies];
+ let SW=0;for(let i=0;i<n;i++){const j=(i+1)%n;SW+=0.5*(Ps[i]+Ps[j])*(Vs[j]-Vs[i])}SW=-SW;
+ const EDP=Ps[Vs.indexOf(EDV)],MAP=Pa.reduce((a,b)=>a+b)/n,PE=0.5*Pes*(Ves-V0)-(A*(Math.exp(BETA*(Ves-V0))-1)/BETA-A*(Ves-V0)),Ea=Pes/SV;
+ return{V:Vs,P:Ps,Pa,T,dt,beats,EDV,ESV,SV,EF:SV/EDV,EDP,Pes,Ves,SBP:Math.max(...Pa),DBP:Math.min(...Pa),MAP,CO:SV*h.hr/1000,SW,PE,PVA:SW+PE,eff:SW/(SW+PE),Ea,cpl:Ea/h.ees,svPred:(EDV-V0)*h.ees/(h.ees+Ea),A};
+}
+// MODEL END
+
+const DYN=1333.22; // dyn·s·cm⁻⁵ per mmHg·s/mL
+const F={
+ lap:{l:'Left atrial pressure',u:'mmHg',min:2,max:30,s:0.5,d:1,g:'pre',ref:'The filling pressure; the ventricle fills along its end-diastolic curve until it matches.'},
+ svr:{l:'Systemic vascular resistance',u:'dyn·s/cm⁵',min:400,max:3000,s:10,d:0,g:'aft'},
+ c:{l:'Arterial compliance',u:'mL/mmHg',min:0.4,max:3,s:0.05,d:2,g:'aft',ref:'Falls with age and stiff arteries, widening pulse pressure.'},
+ ees:{l:'Contractility, Ees',u:'mmHg/mL',min:0.4,max:5,s:0.05,d:2,g:'hrt',ref:'Slope of the end-systolic pressure–volume line; about 2–3 in a normal adult ventricle.'},
+ stiff:{l:'Diastolic stiffness',u:'× normal',min:0.5,max:4,s:0.05,d:2,g:'hrt',ref:'Scales the end-diastolic curve: hypertrophy, ischaemia and tamponade-like restriction raise it.'},
+ hr:{l:'Heart rate',u:'/min',min:40,max:160,s:1,d:0,g:'hrt'},
+};
+const PRE={
+ normal:{n:'Normal',v:{lap:10,svr:1330,c:1.4,ees:2.5,stiff:1,hr:70}},
+ hf:{n:'Systolic failure',v:{lap:20,svr:1650,c:1.2,ees:0.9,stiff:1,hr:90}},
+ hfpef:{n:'Stiff ventricle',v:{lap:18,svr:1500,c:0.9,ees:2.8,stiff:3,hr:75}},
+ arteries:{n:'Stiff arteries',v:{lap:10,svr:1550,c:0.6,ees:2.5,stiff:1.3,hr:70}},
+ sepsis:{n:'Vasoplegia',v:{lap:8,svr:650,c:1.6,ees:2.5,stiff:1,hr:105}},
+ hypo:{n:'Hypovolaemia',v:{lap:4,svr:1700,c:1.3,ees:2.8,stiff:1,hr:110}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'normal',...PRE.normal.v};let kept=null;
+try{const s=JSON.parse(localStorage.getItem('pv-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;
+ const k=s.kept;if(k&&Array.isArray(k.V)&&Array.isArray(k.P)&&k.V.length===k.P.length&&k.V.length>10&&[...k.V,...k.P,k.EDV,k.SV,k.MAP].every(Number.isFinite))kept={V:k.V,P:k.P,EDV:k.EDV,SV:k.SV,MAP:k.MAP,label:String(k.label||'kept').slice(0,40)};}}catch(e){}
+const save=()=>{try{localStorage.setItem('pv-1',JSON.stringify({...st,kept}))}catch(e){}};
+const hOf=s=>({ees:s.ees,stiff:s.stiff,lap:s.lap,R:s.svr/DYN,C:s.c,hr:s.hr});
+
+for(const g of ['pre','aft','hrt'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=st[k];const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;update()})};
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=+r.value;n.value=+(+r.value).toFixed(f.d);st.pre='custom';sched()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=v;st.pre='custom';sched()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);syncAll();update()});
+let cur=null;
+$('keep').addEventListener('click',()=>{if(!cur)return;kept={V:cur.V.filter((_,i)=>i%10===0),P:cur.P.filter((_,i)=>i%10===0),EDV:cur.EDV,SV:cur.SV,MAP:cur.MAP,label:st.pre==='custom'?'custom':PRE[st.pre].n};update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+
+function drawPV(){
+ const fig=$('fig'),svg=$('pv');if(!cur)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const o=cur,L=46,R=12,T=10,B=30;
+ const vmax=Math.max(180,Math.ceil(Math.max(o.EDV,kept?kept.EDV:0)*1.15/20)*20),pmax=Math.max(160,Math.ceil(Math.max(o.SBP,...(kept?kept.P:[0]))*1.15/20)*20);
+ const x=v=>L+(W-L-R)*v/vmax,y=p=>T+(H-T-B)*(1-Math.max(0,Math.min(p,pmax))/pmax),pt=(v,p)=>x(v).toFixed(1)+','+y(p).toFixed(1);
+ let s='';
+ for(const t of ticks(0,pmax,6))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t}</text>`;
+ for(const t of ticks(0,vmax,6))s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${t}</text>`;
+ const loopPts=[];for(let i=0;i<o.V.length;i+=8)loopPts.push(pt(o.V[i],o.P[i]));
+ s+=`<polygon points="${loopPts.join(' ')}" fill="var(--alk-s)" opacity=".7"/>`;
+ const edp=[];for(let v=V0;v<=vmax;v+=2){const p=o.A*(Math.exp(BETA*(v-V0))-1);if(p>pmax)break;edp.push(pt(v,p))}
+ s+=`<polyline fill="none" stroke="var(--lac)" stroke-width="1.6" stroke-dasharray="5 4" points="${edp.join(' ')}"/>`;
+ const vEnd=Math.min(vmax,V0+pmax/st.ees);s+=`<line x1="${x(V0)}" y1="${y(0)}" x2="${x(vEnd)}" y2="${y(st.ees*(vEnd-V0))}" stroke="var(--acid)" stroke-width="1.8"/>`;
+ s+=`<line x1="${x(o.EDV)}" y1="${y(0)}" x2="${x(o.Ves)}" y2="${y(o.Pes)}" stroke="var(--alk)" stroke-width="1.8"/>`;
+ if(kept){const kp=kept.V.map((v,i)=>pt(v,kept.P[i]));kp.push(kp[0]);s+=`<polyline fill="none" stroke="var(--mute)" stroke-width="1.6" stroke-dasharray="5 4" points="${kp.join(' ')}"/>`}
+ loopPts.push(loopPts[0]);s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round" points="${loopPts.join(' ')}"/>`;
+ s+=`<circle cx="${x(o.Ves)}" cy="${y(o.Pes)}" r="5" fill="var(--bg)" stroke="var(--acid)" stroke-width="2.5"/><circle cx="${x(o.EDV)}" cy="${y(o.EDP)}" r="5" fill="var(--bg)" stroke="var(--lac)" stroke-width="2.5"/>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">left ventricular volume, mL</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">pressure, mmHg</text>`;
+ svg.innerHTML=s;
+}
+function drawT(){
+ const fig=$('tfig'),svg=$('tp');if(!cur)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const o=cur,L=46,R=12,T=8,B=26,pmax=Math.max(140,Math.ceil(o.SBP*1.12/20)*20),tm=o.T;
+ const x=t=>L+(W-L-R)*t/tm,y=p=>T+(H-T-B)*(1-Math.max(0,Math.min(p,pmax))/pmax);
+ let s='';
+ for(const t of ticks(0,pmax,4))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t}</text>`;
+ for(const t of ticks(0,tm,5))s+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mute)">${+t.toFixed(2)} s</text>`;
+ const line=(arr,c,w,d)=>{const p=[];for(let i=0;i<arr.length;i+=6)p.push(x(i*o.dt).toFixed(1)+','+y(arr[i]).toFixed(1));return `<polyline fill="none" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} points="${p.join(' ')}"/>`};
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y(st.lap)}" y2="${y(st.lap)}" stroke="var(--lac)" stroke-dasharray="4 4"/>`;
+ s+=line(o.Pa,'var(--alk)',2,'6 4')+line(o.P,'var(--ink)',2.2);
+ svg.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>{drawPV();drawT()});ro.observe($('fig'));ro.observe($('tfig'));
+
+function update(){
+ save();
+ const h=hOf(st),o=beat(h);cur=o;
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ $('svr-ref').textContent=`${n1(st.svr/80)} Wood units (mmHg·min/L); Ea ≈ resistance ÷ beat duration.`;
+ $('keepNote').textContent=kept?`Kept: ${kept.label}, SV ${n0(kept.SV)} mL`:'';
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(n0(o.SV),'Stroke vol., mL',o.SV<45)+cell(n0(o.EF*100)+'%','Ejection fraction',o.EF<0.4)+cell(`${n0(o.SBP)}/${n0(o.DBP)}`,'Blood pressure',o.MAP<65)+cell(n1(o.CO),'Output, L/min',o.CO<3.5)+cell(n2(o.cpl),'Ea/Ees',o.cpl>1.3);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const vd=$('verdict');vd.className='verdict'+(o.cpl>1.3||o.MAP<65?' a':'');
+ const cp=o.cpl<0.5?'Very efficient coupling: the ventricle has reserve against this load':o.cpl<=1?'Ventricle and arteries well matched':o.cpl<=1.3?'Matched, with little reserve: the load is close to what this ventricle can carry':'Ventricle and arteries uncoupled: the load is high for this ventricle';
+ vd.innerHTML=`${cp}<small>Ea ${n2(o.Ea)} against Ees ${n2(st.ees)} mmHg/mL; mean arterial pressure ${n0(o.MAP)} mmHg; mechanical efficiency ${n0(o.eff*100)}%.</small>`;
+ drawPV();drawT();
+ const w=[];if(o.MAP<65)w.push(`Mean arterial pressure is ${n0(o.MAP)} mmHg.`);if(o.EDP>18)w.push(`End-diastolic pressure ${n0(o.EDP)} mmHg: a filling pressure this high risks pulmonary oedema.`);
+ if(o.beats>=60)w.push('The simulation did not settle into a repeating beat; numbers are approximate.');
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ let p1=`The ventricle fills to <b>${n0(o.EDV)} mL</b> at an end-diastolic pressure of ${n1(o.EDP)} mmHg, then ejects ${n0(o.SV)} mL and stops at the point where its end-systolic line (Ees ${n2(st.ees)}) meets the arterial line (Ea ${n2(o.Ea)}): ${n0(o.Ves)} mL at ${n0(o.Pes)} mmHg. Sunagawa's formula, SV = (EDV − V₀) × Ees/(Ees + Ea), predicts ${n0(o.svPred)} mL from those two slopes alone.`;
+ let p2=o.cpl>1?`Ea/Ees is ${n2(o.cpl)}. Once arterial elastance exceeds the ventricle's, stroke volume falls steeply with every further rise in load, and more of the ventricle's energy ends as heat rather than stroke work (efficiency ${n0(o.eff*100)}%). Lowering afterload or raising contractility moves the end-systolic point to the left.`:
+  `Ea/Ees is ${n2(o.cpl)}. Stroke work is greatest when Ea equals Ees, and efficiency in oxygen terms peaks at a lower load (Burkhoff and Sagawa), so a ratio below 1 is where a healthy ventricle normally sits. Stroke work, the loop area, is ${n2(o.SW*1.333e-4)} J per beat; it is ${n0(o.eff*100)}% of the pressure–volume area, a ratio that keeps rising as the load falls.`;
+ if(kept)p2+=` Compared with the kept loop (${kept.label}), stroke volume is ${sgn(o.SV-kept.SV,0)} mL and mean pressure ${sgn(o.MAP-kept.MAP,0)} mmHg.`;
+ $('story').innerHTML=`<p>${p1}</p><p>${p2}</p>`;
+
+ const tries=[['Preload +5 mmHg',{lap:Math.min(st.lap+5,35)}],['Resistance −20%',{svr:st.svr*0.8}],['Contractility +25%',{ees:st.ees*1.25}],['Heart rate +20',{hr:st.hr+20}],['Compliance −30%',{c:st.c*0.7}],['Stiffness +50%',{stiff:st.stiff*1.5}]];
+ const RS=tries.map(([l,ch])=>{const q=beat(hOf({...st,...ch}));return[l,q.SV-o.SV,q.MAP-o.MAP]});
+ const bars=(i,el)=>{const lim=Math.max(...RS.map(r=>Math.abs(r[i])),1);el.innerHTML=RS.map(r=>{const v=r[i],w=Math.min(Math.abs(v)/lim,1)*50,c=v<0?'var(--acid)':'var(--alk)';return `<div class="br"><span class="l">${r[0]}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${sgn(v,0)}</span></div>`}).join('')};
+ bars(1,$('sSV'));bars(2,$('sMAP'));
+
+ const T=[['End-diastolic volume','mL',n0(o.EDV)],['End-systolic volume','mL',n0(o.ESV)],['Stroke volume','mL',n0(o.SV)],['Sunagawa prediction','mL',n0(o.svPred)],['Ejection fraction','%',n0(o.EF*100)],
+  ['End-diastolic pressure','mmHg',n1(o.EDP)],['End-systolic pressure','mmHg',n0(o.Pes)],['Systolic / diastolic','mmHg',`${n0(o.SBP)} / ${n0(o.DBP)}`],['Mean arterial pressure','mmHg',n0(o.MAP)],['Cardiac output','L/min',n2(o.CO)],
+  ['Ees','mmHg/mL',n2(st.ees)],['Ea (Pes/SV)','mmHg/mL',n2(o.Ea)],['Ea/Ees','',n2(o.cpl)],['Stroke work','J',n2(o.SW*1.333e-4)],['Potential energy','J',n2(o.PE*1.333e-4)],['Efficiency (SW/PVA)','%',n0(o.eff*100)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

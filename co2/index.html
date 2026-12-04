@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CO2 and dead space: tidal volume, rate, dead space and CO2 production set PaCO2, end-tidal CO2 and the ventilatory ratio, live.">
+<title>CO₂ and dead space</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: only the part of each breath that reaches perfused alveoli removes CO2.
+   PICTURE: one breath split into apparatus, anatomical and alveolar dead space and useful volume; PaCO2 against minute ventilation.
+   COLOUR and TYPE: shared tokens; greys for dead space, blue for useful ventilation, red for rising CO2.
+   LAYOUT: controls left, live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--grey2:light-dark(#9aa3b0,#6b7482);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.units{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin:6px 0 0}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 3.8em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}.verdict.k{color:var(--alk)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.breath{display:flex;height:46px;border-radius:6px;overflow:hidden;background:var(--track);margin:8px 0 4px}
+.breath i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;line-height:1.15;text-align:center;overflow:hidden;white-space:nowrap;border-right:1px solid var(--bg);transition:flex-basis .12s}
+.fig{position:relative;height:280px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:12em minmax(0,1fr) 6.4em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.axis{display:grid;grid-template-columns:12em minmax(0,1fr) 6.4em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:8.5em minmax(0,1fr) 5.4em}.br .l{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tr i,.breath i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>CO₂ and dead space, live</h1>
+  <p>PaCO₂ is set by how much CO₂ the body makes and how much of each breath reaches perfused alveoli. Change tidal volume, rate, dead space or CO₂ production and watch PaCO₂, end-tidal CO₂, the dead-space fraction and pH respond.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <div class="units"><span>CO₂ in</span><div class="chips sm" id="gu"><button class="chip" data-u="mmHg">mmHg</button><button class="chip" data-u="kPa">kPa</button></div></div>
+  <h3>Patient</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Ventilation</h3>
+  <div id="vfields"></div>
+  <h3>Dead space</h3>
+  <div id="dfields"></div>
+  <h3>Metabolism and size</h3>
+  <div id="mfields"></div>
+  <div class="chips sm" id="sexes"><button class="chip" data-s="m">Male</button><button class="chip" data-s="f">Female</button></div>
+  <div class="ref" style="margin-top:10px">If PaCO₂ has changed, the change has lasted</div>
+  <div class="chips sm" id="chron"><button class="chip" data-c="0">Hours (acute)</button><button class="chip" data-c="1">Days (chronic)</button></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>One breath, split by where it goes</h3>
+  <div class="breath" id="breath"></div>
+  <div class="key"><span><i style="background:var(--grey2)"></i>apparatus</span><span><i style="background:var(--grey)"></i>anatomical</span><span><i style="background:var(--acid-s)"></i>alveolar dead space</span><span><i style="background:var(--alk)"></i>reaches perfused alveoli</span></div>
+  <h3>PaCO₂ against minute ventilation</h3>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="PaCO2 against minute ventilation"></svg></div>
+  <div class="key" id="chartKey"><span><b style="border-color:var(--ink)"></b>changing rate at this tidal volume</span><span><b class="d" style="border-color:var(--alk)"></b>changing tidal volume at this rate</span><span><b style="border-color:var(--grey)"></b>fixed dead-space fraction 0.3, 0.5, 0.7</span></div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>What lowers PaCO₂</h2>
+  <div class="bars" id="sens"></div>
+  <div class="axis"><span></span><div id="sAxis"></div><span></span></div>
+  <p class="note">One change at a time, from the current settings.</p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Steady state: CO₂ elimination equals CO₂ production. After a change, PaCO₂ takes 20–30 minutes or more to settle, because the body stores a lot of CO₂.</li>
+   <li>Apparatus and anatomical dead space are in series: they are filled with the end of the previous breath (or fresh gas) and add nothing to gas exchange. Alveolar dead space is the share of the remaining volume that goes to unperfused alveoli, whose gas contains no CO₂.</li>
+   <li>Perfused alveoli are ideal, so alveolar PCO₂ equals PaCO₂; shunt, which widens the arterial to end-tidal gap a little, is ignored. End-tidal PCO₂ is the mixed alveolar value.</li>
+   <li>pH assumes the bicarbonate response to CO₂ from Adrogué and Madias: 0.1 mmol/L per mmHg acutely, 0.35 per mmHg after days, starting from 24 mmol/L at 40 mmHg.</li>
+   <li>The alveolar ventilation equation uses 0.863 to convert CO₂ production (mL/min, STPD) and alveolar ventilation (L/min, BTPS) into mmHg.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> Alveolar ventilation = rate × (tidal volume − apparatus − anatomical dead space) × (1 − alveolar dead-space fraction); PaCO₂ = 0.863 × VCO₂ / alveolar ventilation. The physiological dead-space fraction follows Bohr and Enghoff: (PaCO₂ − mixed expired PCO₂) / PaCO₂ = 1 − alveolar/minute ventilation. Predicted body weight from the ARDS Network formula.</p>
+ <p><b>Sources.</b> Ventilatory ratio: Sinha et al., Br J Anaesth 2009 (<a href="https://doi.org/10.1093/bja/aep054">doi</a>), and its relation to dead space in ARDS: Sinha et al., Am J Respir Crit Care Med 2019 (<a href="https://doi.org/10.1164/rccm.201804-0692OC">doi</a>). Dead-space fraction and mortality in ARDS (mean 0.58): Nuckton et al., N Engl J Med 2002 (<a href="https://doi.org/10.1056/NEJMoa012835">doi</a>). Removing the heat and moisture exchanger lowered PaCO₂ by 11 ± 5 mmHg in ARDS: Prin et al., Intensive Care Med 2002 (<a href="https://doi.org/10.1007/s00134-002-1520-2">doi</a>). Bicarbonate response: Adrogué &amp; Madias, J Am Soc Nephrol 2010 (<a href="https://doi.org/10.1681/ASN.2009121211">doi</a>). For education; not for setting a ventilator.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const K863=0.863; // PaCO2 (mmHg) = 0.863 × VCO2 (mL/min STPD) / VA (L/min BTPS)
+const pbw=(sex,h)=>(sex==='f'?45.5:50)+0.91*(h-152.4);
+// x: {vt mL, rr /min, an mL anatomical, app mL apparatus, alv fraction of alveolar tidal volume to unperfused units, vco2 mL/min, kg PBW, chronic}
+function co2(x){
+ const aw=x.an+x.app,vtA=Math.max(x.vt-aw,0),vdA=vtA*x.alv,eff=vtA-vdA,va=x.rr*eff/1000,ve=x.rr*x.vt/1000;
+ const pa=va>0?K863*x.vco2/va:Infinity,pet=pa*(1-x.alv),pe=K863*x.vco2/ve;
+ const hco3=24+(x.chronic?0.35:0.1)*(pa-40),pH=6.1+Math.log10(hco3/(0.0307*pa));
+ return{aw,vtA,vdA,eff,va,ve,pa,pet,pe,gap:pa-pet,vdvt:1-va/ve,hco3,pH,vr:ve*1000*pa/(x.kg*100*37.5)};
+}
+// MODEL END
+
+const KPA=7.50062;
+const F={
+ vt:{l:'Tidal volume',u:'mL',min:150,max:1000,s:10,d:0},rr:{l:'Rate',u:'/min',min:4,max:40,s:1,d:0},
+ app:{l:'Apparatus',u:'mL',min:0,max:200,s:5,d:0,ref:'Heat and moisture exchanger, catheter mount and closed suction beyond the Y-piece: often 50–100 mL.'},
+ an:{l:'Anatomical',u:'mL',min:50,max:250,s:5,d:0,ref:'Conducting airways. About 150 mL in an adult breathing spontaneously; an endotracheal tube bypasses part of it.'},
+ alv:{l:'Alveolar dead space',u:'%',min:0,max:80,s:1,d:0,f:0.01,ref:'Share of the alveolar volume going to unperfused alveoli: near 0 in health, high in ARDS and pulmonary embolism.'},
+ vco2:{l:'CO₂ production',u:'mL/min',min:100,max:450,s:5,d:0,ref:'About 200 at rest; fever, shivering, sepsis and overfeeding raise it.'},
+ ht:{l:'Height',u:'cm',min:140,max:210,s:1,d:0},
+};
+const GROUPS={vfields:['vt','rr'],dfields:['app','an','alv'],mfields:['vco2','ht']};
+const PRE={
+ healthy:{n:'Healthy, ventilated',v:{vt:500,rr:14,app:60,an:120,alv:0.05,vco2:200},c:0},
+ ards:{n:'ARDS',v:{vt:420,rr:26,app:60,an:120,alv:0.35,vco2:220},c:0},
+ low:{n:'ARDS, smaller breaths',v:{vt:360,rr:30,app:60,an:120,alv:0.35,vco2:220},c:0},
+ pe:{n:'Pulmonary embolism',v:{vt:500,rr:18,app:60,an:120,alv:0.45,vco2:220},c:0},
+ copd:{n:'COPD, chronic',v:{vt:550,rr:14,app:60,an:140,alv:0.3,vco2:200},c:1},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'healthy',gu:'mmHg',sex:'m',chronic:0,ht:175,...PRE.healthy.v};
+try{const s=JSON.parse(localStorage.getItem('co2-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k],m=f.f||1;if(Number.isFinite(s[k]))st[k]=Math.min(f.max*m,Math.max(f.min*m,s[k]))}
+ if(s.gu==='kPa')st.gu='kPa';if(s.sex==='f')st.sex='f';if(s.chronic===1)st.chronic=1;if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('co2-1',JSON.stringify(st))}catch(e){}};
+
+for(const [g,ks] of Object.entries(GROUPS))$(g).innerHTML=ks.map(k=>{const f=F[k];return `<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`}).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k],m=f.f||1,v=st[k]/m;$(k+'-r').value=v;const n=$(k+'-n');if(document.activeElement!==n)n.value=+v.toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){const f=F[k],m=f.f||1,r=$(k+'-r'),n=$(k+'-n'),touch=()=>{if(k!=='ht')st.pre='custom'};
+ r.addEventListener('input',()=>{st[k]=+r.value*m;n.value=+(+r.value).toFixed(f.d);touch();update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v*m;r.value=v;touch();update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);st.chronic=PRE[st.pre].c;syncAll();update()});
+$('gu').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.gu=b.dataset.u;update()});
+$('sexes').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st.sex=b.dataset.s;update()});
+$('chron').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;st.chronic=+b.dataset.c;update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const kp=()=>st.gu==='kPa',gP=v=>Number.isFinite(v)?(kp()?fx(v/KPA,1):fx(v,0)):'—',gU=()=>st.gu,gS=v=>kp()?sgn(v/KPA,1):sgn(v,0);
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+const X=()=>({vt:st.vt,rr:st.rr,an:st.an,app:st.app,alv:st.alv,vco2:st.vco2,kg:pbw(st.sex,st.ht),chronic:st.chronic});
+
+let CH=null;
+function draw(){
+ const fig=$('fig'),svg=$('chart');if(!CH)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=48,R=14,T=10,B=30,xm=CH.xmax,f=kp()?KPA:1,ymaxD=kp()?16:120,ymax=ymaxD*f;
+ const x=v=>L+(W-L-R)*v/xm,y=v=>T+(H-T-B)*(1-Math.min(v,ymax)/ymax);
+ let s='';
+ for(const t of ticks(0,ymaxD,6))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t*f)}" y2="${y(t*f)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t*f)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ for(const t of ticks(0,xm,6))s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ const line=(pts,c,w,d)=>`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''} stroke-linejoin="round" points="${pts.filter(p=>p[1]<=ymax*1.5).map(([a,b])=>x(a).toFixed(1)+','+y(b).toFixed(1)).join(' ')}"/>`;
+ for(const l of CH.iso)s+=line(l.pts,'var(--grey)',1.3)+`<text x="${x(l.pts[l.pts.length-1][0])-4}" y="${y(l.pts[l.pts.length-1][1])-6}" text-anchor="end" font-size="11" fill="var(--mute)">${l.lab}</text>`;
+ s+=line(CH.vtLine,'var(--alk)',2,'6 4')+line(CH.rrLine,'var(--ink)',2.6);
+ s+=`<circle cx="${x(CH.ve)}" cy="${y(CH.pa)}" r="6" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">minute ventilation, L/min</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">PaCO₂, ${gU()}</text>`;
+ svg.innerHTML=s;
+}
+new ResizeObserver(draw).observe($('fig'));
+
+function update(){
+ save();
+ const x=X(),o=co2(x),kg=x.kg;
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ for(const b of $('gu').children)b.setAttribute('aria-pressed',String(b.dataset.u===st.gu));
+ for(const b of $('sexes').children)b.setAttribute('aria-pressed',String(b.dataset.s===st.sex));
+ for(const b of $('chron').children)b.setAttribute('aria-pressed',String(+b.dataset.c===st.chronic));
+ $('ht-ref').textContent=`Predicted body weight ${n1(kg)} kg; tidal volume ${n1(st.vt/kg)} mL/kg.`;
+
+ const bad=!Number.isFinite(o.pa);
+ const cell=(v,l,h)=>`<div><b${h?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(gP(o.pa),'PaCO₂, '+gU(),o.pa>50)+cell(gP(o.pet),'End-tidal')+cell(n2(o.vdvt),'VD/VT',o.vdvt>0.6)+cell(n1(o.va),'Alveolar vent., L/min')+cell(bad?'—':o.pH.toFixed(2),'pH',o.pH<7.25);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const vd=$('verdict');vd.className='verdict'+(o.pa>45?' a':o.pa<35?' k':'');
+ vd.innerHTML=bad?'No breath reaches perfused alveoli<small>Tidal volume is smaller than the series dead space.</small>':
+  `${o.pa>45?'Hypercapnia':o.pa<35?'Hypocapnia':'Normal PaCO₂'}: ${gP(o.pa)} ${gU()}${o.pa>45?`, pH ${o.pH.toFixed(2)} ${st.chronic?'after renal compensation':'if acute'}`:''}<small>Only ${n0(o.eff)} of every ${n0(st.vt)} mL reaches perfused alveoli; ventilatory ratio ${n2(o.vr)}.</small>`;
+
+ const parts=[['Apparatus',st.app,'var(--grey2)','var(--on)'],['Anatomical',st.an,'var(--grey)','var(--ink)'],['Alveolar dead',o.vdA,'var(--acid-s)','var(--ink)'],['Useful',o.eff,'var(--alk)','var(--on)']];
+ const tot=Math.max(st.vt,st.app+st.an);
+ $('breath').innerHTML=parts.map(([l,v,c,tc])=>{const pc=Math.max(v,0)/tot*100;return `<i style="flex:0 0 ${pc}%;background:${c};color:${tc}" title="${l} ${n0(v)} mL">${pc>11?`${l}<br>${n0(v)} mL`:''}</i>`}).join('');
+
+ // Chart
+ const vmax=Math.max(20,Math.ceil(o.ve*1.6/5)*5),pts=[];
+ const rrLine=Array.from({length:60},(_,i)=>{const r=1+(vmax*1000/st.vt-1)*i/59,q=co2({...x,rr:r});return[q.ve,q.pa]});
+ const vtLine=Array.from({length:60},(_,i)=>{const v=(st.app+st.an)+5+(vmax*1000/st.rr-(st.app+st.an)-5)*i/59,q=co2({...x,vt:v});return[q.ve,q.pa]});
+ const iso=[0.3,0.5,0.7].map(f=>({lab:String(f),pts:Array.from({length:60},(_,i)=>{const ve=0.5+(vmax-0.5)*i/59;return[ve,K863*st.vco2/(ve*(1-f))]})}));
+ CH={xmax:vmax,rrLine,vtLine,iso,ve:o.ve,pa:o.pa};draw();
+
+ const w=[];
+ if(bad)w.push('The tidal volume does not even clear the apparatus and anatomical dead space.');
+ else if(o.pH<7.15)w.push(`pH ${o.pH.toFixed(2)}: below the range usually accepted for permissive hypercapnia.`);
+ if(!bad&&o.pa<20)w.push('PaCO₂ this low is rarely seen, and the bicarbonate rule used for pH does not reach this far.');
+ if(st.vt/kg>8)w.push(`Tidal volume is ${n1(st.vt/kg)} mL/kg predicted body weight.`);
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ if(!bad){
+  const big=x.app>0?co2({...x,app:0}):null;
+  let p1=`Each breath of ${n0(st.vt)} mL first refills ${n0(st.app)} mL of apparatus and ${n0(st.an)} mL of airways${st.alv>0?`, and ${n0(st.alv*100)}% of the rest goes to alveoli without blood flow`:''}, leaving <b>${n0(o.eff)} mL</b> that removes CO₂: an alveolar ventilation of ${n1(o.va)} L/min out of ${n1(o.ve)} L/min. To clear ${n0(st.vco2)} mL of CO₂ a minute, PaCO₂ settles at <b>${gP(o.pa)} ${gU()}</b>.`;
+  let p2=`Because dead space is paid on every breath, smaller faster breaths waste more: the dashed line (changing tidal volume) is steeper than the solid one (changing rate). The physiological dead-space fraction here is ${n2(o.vdvt)}; Nuckton found a mean of 0.58 early in ARDS, with higher values in those who died.`;
+  if(big)p2+=` Removing the ${n0(x.app)} mL of apparatus dead space (a heated humidifier instead of a heat and moisture exchanger) would lower PaCO₂ by ${gP(o.pa-big.pa)} ${gU()}; Prin and colleagues measured ${kp()?'1.5 ± 0.7 kPa':'11 ± 5 mmHg'} in ARDS.`;
+  const p3=`End-tidal CO₂ is ${gP(o.pet)} ${gU()}, ${gP(o.gap)} below arterial, because gas from unperfused alveoli carries no CO₂. A widening gap with stable ventilation suggests more dead space, as in pulmonary embolism or falling cardiac output. The ventilatory ratio is ${n2(o.vr)} (about 1 in health; Sinha).`;
+  $('story').innerHTML=`<p>${p1}</p><p>${p2}</p><p>${p3}</p>`;
+ }else $('story').innerHTML='';
+
+ const tries=[['Tidal volume +50 mL',{vt:st.vt+50}],['Rate +4/min',{rr:st.rr+4}],['No apparatus dead space',{app:0}],['Alveolar dead space −10%',{alv:Math.max(0,st.alv-0.1)}],['CO₂ production −10%',{vco2:st.vco2*0.9}]];
+ const D=tries.map(([l,ch])=>[l,Number.isFinite(o.pa)?co2({...x,...ch}).pa-o.pa:0]).map(([l,v])=>[l,Number.isFinite(v)?v:0]);
+ const lim=Math.max(...D.map(r=>Math.abs(r[1])),1);
+ $('sens').innerHTML=D.map(([l,v])=>{const w=Math.min(Math.abs(v)/lim,1)*50,c=v<0?'var(--alk)':'var(--acid)';return `<div class="br"><span class="l">${l}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${gS(v)} ${gU()}</span></div>`}).join('');
+ $('sAxis').innerHTML=[-lim,-lim/2,0,lim/2,lim].map(v=>`<span>${v===0?'0':kp()?sgn(v/KPA,1):sgn(v,0)}</span>`).join('');
+
+ const T=[['Minute ventilation','L/min',n1(o.ve)],['Alveolar ventilation','L/min',n1(o.va)],['Series dead space (apparatus + anatomical)','mL',n0(o.aw)],['Alveolar dead space','mL',n0(o.vdA)],
+  ['Dead-space fraction, Bohr–Enghoff','',n2(o.vdvt)],['PaCO₂',gU(),gP(o.pa)],['End-tidal PCO₂',gU(),gP(o.pet)],['Arterial – end-tidal gap',gU(),gP(o.gap)],['Mixed expired PCO₂',gU(),gP(o.pe)],
+  ['Bicarbonate',`mmol/L (${st.chronic?'chronic':'acute'})`,n1(o.hco3)],['pH','',bad?'—':o.pH.toFixed(2)],['Ventilatory ratio','',n2(o.vr)],['Predicted body weight','kg',n1(kg)],['Tidal volume','mL/kg PBW',n1(st.vt/kg)],['CO₂ production','mL/kg/min',n1(st.vco2/kg)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

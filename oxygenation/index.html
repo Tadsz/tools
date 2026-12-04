@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Oxygenation explorer: alveolar gas equation, shunt and iso-shunt lines, the oxygen dissociation curve and oxygen delivery, live.">
+<title>Oxygenation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: oxygen falls step by step from the air to the mixed venous blood; shunt and delivery decide where it ends.
+   PICTURE: Nunn's iso-shunt diagram with the patient on it, then the dissociation curve with arterial and venous points.
+   COLOUR and TYPE: shared tokens; blue for oxygen moving up, red for falling; IBM Plex Sans and Serif.
+   LAYOUT: controls left (gas exchange, blood, circulation), live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.units{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin:6px 0 0}
+.ug{display:flex;align-items:center;gap:8px}.ug .chips{margin:0}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 3.8em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+.box{border-bottom:1px solid var(--rule);padding:10px 0}
+.box summary{font-size:15px;font-weight:500;cursor:pointer;min-height:32px}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:280px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:10em minmax(0,1fr) 7em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.axis{display:grid;grid-template-columns:10em minmax(0,1fr) 7em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:7.5em minmax(0,1fr) 5.6em}.br .l{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Oxygenation, live</h1>
+  <p>Follow oxygen from the inspired gas to the mixed venous blood. The page combines the alveolar gas equation, a true shunt, the oxygen dissociation curve and oxygen delivery, so you can see why extra oxygen helps one patient and barely moves another.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <div class="units"><span class="ug"><span>Gas</span><div class="chips sm" id="gu"><button class="chip" data-u="mmHg">mmHg</button><button class="chip" data-u="kPa">kPa</button></div></span>
+   <span class="ug"><span>Hb</span><div class="chips sm" id="hu"><button class="chip" data-u="0">g/dL</button><button class="chip" data-u="1">g/L</button><button class="chip" data-u="2">mmol/L</button></div></span></div>
+  <h3>Patient</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Gas exchange</h3>
+  <div id="gfields"></div>
+  <h3>Blood</h3>
+  <div id="bfields"></div>
+  <h3>Circulation</h3>
+  <div id="cfields"></div>
+  <details class="box"><summary>Altitude, respiratory quotient, age</summary><div id="xfields"></div></details>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Iso-shunt diagram: arterial PO₂ against inspired oxygen, for this patient's blood and circulation</h3>
+  <div class="fig" id="ifig"><svg id="iso" role="img" aria-label="Arterial PO2 against FiO2 for shunt fractions 0 to 50 percent"></svg></div>
+  <div class="key" id="isoKey"></div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>Dissociation curve</h2>
+  <div class="fig" id="ofig"><svg id="odc" role="img" aria-label="Oxygen dissociation curve with arterial and mixed venous points"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>this blood</span><span><b class="d" style="border-color:var(--mute)"></b>pH 7.40, 37 °C</span><span><i style="background:var(--alk);border-radius:50%"></i>arterial</span><span><i style="background:var(--acid);border-radius:50%"></i>mixed venous</span></div>
+
+  <h2>The oxygen cascade</h2>
+  <div class="bars" id="cascade"></div>
+
+  <h2>What would help</h2>
+  <div class="two">
+   <div><h3 style="margin-top:0" id="h-dpa">Change in PaO₂</h3><div class="bars" id="sensP"></div></div>
+   <div><h3 style="margin-top:0">Change in oxygen delivery, mL/min</h3><div class="bars" id="sensD"></div></div>
+  </div>
+  <p class="note">One change at a time, from the current values. Oxygen delivery = cardiac output × arterial oxygen content.</p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Lungs are split into ideal units, where end-capillary blood equilibrates with alveolar gas, and a true shunt, where blood passes without any gas exchange. Low V/Q units, which respond to oxygen, are not modelled; they would make oxygen look more effective than a pure shunt does.</li>
+   <li>Alveolar PO₂ from the full alveolar gas equation, with water vapour at 47 mmHg (37 °C).</li>
+   <li>Saturation from Severinghaus's equation, shifted for pH and temperature with his published coefficients; his temperature coefficient applies to a closed sample, whose pH falls as it warms, so that pH effect is taken out to let pH and temperature act separately. pH carries the effect of CO₂; 2,3-DPG, carbon monoxide and abnormal haemoglobins are not included. Venous blood is given the same pH and temperature as arterial blood.</li>
+   <li>Oxygen content = 1.34 × Hb × saturation + 0.0031 × PO₂ (mL/dL, Hb in g/dL, PO₂ in mmHg).</li>
+   <li>Oxygen consumption is fixed: the tissues extract whatever they need until venous content approaches zero. Real tissues become supply-dependent well before that.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> PAO₂ = FiO₂ × (PB − 47) − PaCO₂ × (FiO₂ + (1 − FiO₂)/RQ). With shunt fraction s and arteriovenous content difference D = VO₂/(10 × CO): CaO₂ = Cc′O₂ − s × D/(1 − s), which is Benatar, Hewlett and Nunn's construction of the iso-shunt lines with D taken from the patient's own consumption and cardiac output. PaO₂ and PvO₂ are found from content by bisection on the dissociation curve.</p>
+ <p><b>Sources.</b> Dissociation curve, Bohr and temperature coefficients: Severinghaus, J Appl Physiol 1979 (<a href="https://doi.org/10.1152/jappl.1979.46.3.599">doi</a>), with the closed-sample pH change of −0.0147 per °C from Rosenthal, J Biol Chem 1948 (<a href="https://pubmed.ncbi.nlm.nih.gov/18902367/">PubMed</a>); validated in 3524 clinical samples by Collins et al., Breathe 2015 (<a href="https://doi.org/10.1183/20734735.001415">doi</a>). Iso-shunt lines: Benatar, Hewlett &amp; Nunn, Br J Anaesth 1973 (<a href="https://doi.org/10.1093/bja/45.7.711">doi</a>). PaO₂/FiO₂ bands: ARDS Definition Task Force, JAMA 2012 (<a href="https://doi.org/10.1001/jama.2012.5669">doi</a>); SpO₂/FiO₂ ≤ 315 as an alternative: Matthay et al., Am J Respir Crit Care Med 2024 (<a href="https://doi.org/10.1164/rccm.202303-0558WS">doi</a>). For education; not for clinical decisions.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const PH2O=47,HUF=1.34,SOL=0.0031; // mmHg at 37 °C; mL O2 per g Hb; mL/dL per mmHg
+const sStd=P=>P<=0?0:1/(23400/(P**3+150*P)+1); // Severinghaus 1979 eq. 1: pH 7.40, 37 °C
+const bohr=P=>(P/26.6)**0.184-2.2; // eq. 4: dlnPO2/dpH at constant saturation
+// eq. 3 is the anaerobic temperature coefficient, which includes the closed-sample pH fall of 0.0147/°C (Rosenthal 1948);
+// removing that Bohr shift gives the coefficient at constant pH, so pH and temperature can be set independently
+const tco=P=>0.058/((0.243*P/100)**3.88+1)+0.013+0.0147*bohr(P);
+function sat(P,pH,T){ // standard-condition ("virtual") PO2 by fixed-point iteration, then eq. 1
+ if(P<=0)return 0;let Ps=P;
+ for(let i=0;i<60;i++){const n=P*Math.exp(-bohr(Ps)*(pH-7.4)-tco(Ps)*(T-37));if(Math.abs(n-Ps)<1e-10){Ps=n;break}Ps=n}
+ return sStd(Ps);
+}
+function p50(pH,T){let lo=0,hi=200;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(sStd(m)<0.5)lo=m;else hi=m}const Ps=(lo+hi)/2;return Ps*Math.exp(bohr(Ps)*(pH-7.4)+tco(Ps)*(T-37))}
+const content=(P,hb,pH,T)=>HUF*hb*sat(P,pH,T)+SOL*P;
+function pOf(C,hb,pH,T,hi){let lo=0;if(content(hi,hb,pH,T)<=C)return hi;for(let i=0;i<56;i++){const m=(lo+hi)/2;if(content(m,hb,pH,T)<C)lo=m;else hi=m}return(lo+hi)/2}
+const alveolar=(fio2,pb,pc,rq)=>fio2*(pb-PH2O)-pc*(fio2+(1-fio2)/rq);
+// x: {fio2 fraction, pb mmHg, paco2 mmHg, rq, shunt fraction, hb g/dL, pH, T °C, co L/min, vo2 mL/min}
+function oxy(x,lite){
+ const PIO2=x.fio2*(x.pb-PH2O),PAO2=Math.max(alveolar(x.fio2,x.pb,x.paco2,x.rq),0.5);
+ const Cc=content(PAO2,x.hb,x.pH,x.T),s=x.shunt;let D=x.vo2/(10*x.co),Ca=Cc-s*D/(1-s),limited=false;
+ if(Ca-D<0.5){limited=true;const Cv=Math.min(0.5,Cc);Ca=(1-s)*Cc+s*Cv;D=Ca-Cv} // consumption cannot be met: venous content floors
+ const PaO2=pOf(Ca,x.hb,x.pH,x.T,PAO2);
+ const o={PIO2,PAO2,Cc,Ca,D,PaO2,limited,vo2:10*x.co*D};
+ if(lite)return o;
+ o.Cv=Ca-D;o.PvO2=pOf(o.Cv,x.hb,x.pH,x.T,PaO2);o.SaO2=sat(PaO2,x.pH,x.T);o.SvO2=sat(o.PvO2,x.pH,x.T);o.Sc=sat(PAO2,x.pH,x.T);
+ o.DO2=10*x.co*Ca;o.ER=o.vo2/o.DO2;o.PF=PaO2/x.fio2;o.Aa=PAO2-PaO2;o.aA=PaO2/PAO2;o.SF=100*o.SaO2/x.fio2;o.P50=p50(x.pH,x.T);
+ return o;
+}
+// MODEL END
+
+const KPA=7.50062;
+const GAS={mmHg:{f:1,d:0},kPa:{f:KPA,d:1}};
+const HBU=[{n:'g/dL',f:1,min:4,max:20,s:0.1,d:1},{n:'g/L',f:0.1,min:40,max:200,s:1,d:0},{n:'mmol/L',f:1.611,min:2.5,max:12.4,s:0.1,d:1}];
+const F={
+ fio2:{l:'Inspired oxygen, FiO₂',U:[{n:'%',f:0.01,min:21,max:100,s:1,d:0}]},
+ shunt:{l:'Shunt',U:[{n:'%',f:0.01,min:0,max:60,s:1,d:0}],ref:'Blood that passes the lungs without meeting gas: about 2–5% in health.'},
+ paco2:{l:'PaCO₂',g:1,U:[{n:'mmHg',f:1,min:15,max:110,s:1,d:0},{n:'kPa',f:KPA,min:2,max:14.7,s:0.1,d:1}]},
+ hb:{l:'Haemoglobin',h:1,U:HBU},
+ ph:{l:'pH',U:[{n:'',f:1,min:6.9,max:7.7,s:0.01,d:2}],ref:'Acidaemia shifts the curve right (Bohr effect).'},
+ temp:{l:'Temperature',U:[{n:'°C',f:1,min:32,max:42,s:0.1,d:1}]},
+ co:{l:'Cardiac output',U:[{n:'L/min',f:1,min:1,max:12,s:0.1,d:1}]},
+ vo2:{l:'Oxygen consumption',U:[{n:'mL/min',f:1,min:100,max:500,s:5,d:0}],ref:'About 250 at rest; fever, shivering and the work of breathing raise it.'},
+ pb:{l:'Barometric pressure',g:1,U:[{n:'mmHg',f:1,min:500,max:800,s:1,d:0},{n:'kPa',f:KPA,min:66.7,max:106.7,s:0.1,d:1}],ref:'760 mmHg (101.3 kPa) at sea level, about 630 mmHg (84 kPa) at 1500 m.'},
+ rq:{l:'Respiratory quotient',U:[{n:'',f:1,min:0.7,max:1,s:0.01,d:2}]},
+ age:{l:'Age',U:[{n:'years',f:1,min:18,max:95,s:1,d:0}],ref:'Only for the expected A–a gradient breathing air.'},
+};
+const GROUPS={gfields:['fio2','shunt','paco2'],bfields:['hb','ph','temp'],cfields:['co','vo2'],xfields:['pb','rq','age']};
+const PRE={
+ healthy:{n:'Healthy',v:{fio2:0.21,shunt:0.03,paco2:40,hb:14,ph:7.40,temp:37,co:5.5,vo2:250}},
+ pneum:{n:'Pneumonia',v:{fio2:0.4,shunt:0.2,paco2:35,hb:12,ph:7.44,temp:38.5,co:6.5,vo2:300}},
+ ards:{n:'ARDS',v:{fio2:0.6,shunt:0.4,paco2:50,hb:10,ph:7.3,temp:38,co:6,vo2:280}},
+ lowco:{n:'Low cardiac output',v:{fio2:0.4,shunt:0.2,paco2:38,hb:12,ph:7.32,temp:37,co:2.5,vo2:250}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'healthy',gu:'mmHg',hu:0,pb:760,rq:0.8,age:40,...PRE.healthy.v};
+try{const s=JSON.parse(localStorage.getItem('oxy-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const U=F[k].U[0];const lo=U.min*U.f,hi=U.max*U.f;if(Number.isFinite(s[k]))st[k]=Math.min(Math.max(s[k],Math.min(lo,hi)),Math.max(lo,hi))}
+ if(s.gu==='kPa')st.gu='kPa';if([0,1,2].includes(s.hu))st.hu=s.hu;if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('oxy-1',JSON.stringify(st))}catch(e){}};
+const unit=k=>F[k].g?F[k].U[st.gu==='kPa'?1:0]:F[k].h?F[k].U[st.hu]:F[k].U[0];
+
+for(const [g,ks] of Object.entries(GROUPS))$(g).innerHTML=ks.map(k=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${F[k].l}</label><input type="number" id="${k}-n" inputmode="decimal"><span class="u" id="${k}-u"></span></div><input type="range" id="${k}-r" aria-label="${F[k].l} slider"><div class="ref" id="${k}-ref">${F[k].ref||''}</div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const U=unit(k),r=$(k+'-r'),n=$(k+'-n');r.min=U.min;r.max=U.max;r.step=U.s;n.step=U.s;$(k+'-u').textContent=U.n;
+ const v=st[k]/U.f;r.value=v;if(document.activeElement!==n)n.value=+v.toFixed(U.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){
+ const r=$(k+'-r'),n=$(k+'-n'),touch=()=>{if(!['pb','rq','age'].includes(k))st.pre='custom'};
+ r.addEventListener('input',()=>{const U=unit(k);st[k]=+r.value*U.f;n.value=+(+r.value).toFixed(U.d);touch();update()});
+ n.addEventListener('input',()=>{const U=unit(k),v=parseFloat(n.value);if(Number.isFinite(v)&&v>=U.min&&v<=U.max){st[k]=v*U.f;r.value=v;touch();update()}});
+ n.addEventListener('blur',()=>sync(k));
+}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);syncAll();update()});
+$('gu').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.gu=b.dataset.u;syncAll();update()});
+$('hu').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.hu=+b.dataset.u;syncAll();update()});
+
+// Formatting
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const G=()=>GAS[st.gu],gP=v=>fx(v/G().f,G().d),gU=()=>st.gu,gS=(v,extra)=>sgn(v/G().f,G().d+(extra||0));
+const hbS=v=>fx(v/HBU[st.hu].f,HBU[st.hu].d)+' '+HBU[st.hu].n;
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+const X=()=>({fio2:st.fio2,pb:st.pb,paco2:st.paco2,rq:st.rq,shunt:st.shunt,hb:st.hb,pH:st.ph,T:st.temp,co:st.co,vo2:st.vo2});
+
+// Charts
+let ISO=null,ODC=null;
+const SH=[0,0.1,0.2,0.3,0.4,0.5];
+function drawIso(){
+ const fig=$('ifig'),svg=$('iso');if(!ISO)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=48,R=40,T=10,B=30,f=G().f,ymax=Math.max(...ISO.lines.map(l=>l.pts[l.pts.length-1][1]))*1.04/f;
+ const x=v=>L+(W-L-R)*(v-0.21)/(1-0.21),y=v=>T+(H-T-B)*(1-v/f/ymax);
+ let s='';
+ for(const t of ticks(0,ymax,5))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t*f)}" y2="${y(t*f)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t*f)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ for(const t of [0.21,0.4,0.6,0.8,1])s+=`<text x="${x(t)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--mute)">${Math.round(t*100)}%</text>`;
+ for(const l of ISO.lines){const c=l.cur?'var(--ink)':'var(--grey)';
+  s+=`<polyline fill="none" stroke="${c}" stroke-width="${l.cur?3:1.5}" stroke-linejoin="round" points="${l.pts.map(([a,b])=>x(a).toFixed(1)+','+y(b).toFixed(1)).join(' ')}"/>`}
+ const cl=ISO.lines.find(l=>l.cur),placed=[];
+ if(cl){const yy=y(cl.pts[cl.pts.length-1][1]);placed.push(yy);s+=`<text x="${W-R+4}" y="${yy+4}" font-size="11" font-weight="600" fill="var(--ink)">${Math.round(cl.s*100)}%</text>`}
+ for(const l of ISO.lines){if(l.cur)continue;const yy=y(l.pts[l.pts.length-1][1]);if(placed.some(q=>Math.abs(q-yy)<12))continue;placed.push(yy);s+=`<text x="${W-R+4}" y="${yy+4}" font-size="11" fill="var(--mute)">${Math.round(l.s*100)}%</text>`}
+ s+=`<circle cx="${x(ISO.fio2)}" cy="${y(ISO.pao2)}" r="6" fill="var(--bg)" stroke="var(--alk)" stroke-width="3"/>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">inspired oxygen</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">PaO₂, ${gU()}</text>`;
+ svg.innerHTML=s;
+}
+function drawOdc(){
+ const fig=$('ofig'),svg=$('odc');if(!ODC)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=48,R=12,T=10,B=30,f=G().f,xmaxD=st.gu==='kPa'?16:120,xmax=xmaxD*f;
+ const x=v=>L+(W-L-R)*Math.min(v,xmax)/xmax,y=v=>T+(H-T-B)*(1-v);
+ let s='';
+ for(const t of [0,0.25,0.5,0.75,1])s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t*100}%</text>`;
+ for(const t of ticks(0,xmaxD,6))s+=`<text x="${x(t*f)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ const curve=(pH,T)=>Array.from({length:121},(_,i)=>{const P=xmax*i/120;return x(P).toFixed(1)+','+y(sat(P,pH,T)).toFixed(1)}).join(' ');
+ s+=`<polyline fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4" points="${curve(7.4,37)}"/>`;
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" points="${curve(ODC.pH,ODC.T)}"/>`;
+ s+=`<line x1="${x(ODC.p50)}" x2="${x(ODC.p50)}" y1="${y(0.5)}" y2="${y(0)}" stroke="var(--mute)" stroke-dasharray="2 4"/><text x="${x(ODC.p50)+5}" y="${y(0.04)}" font-size="11" fill="var(--mute)">P50 ${gP(ODC.p50)}</text>`;
+ const pt=(P,S,c,l)=>`<circle cx="${x(P)}" cy="${y(S)}" r="6" fill="${c}" stroke="var(--bg)" stroke-width="2"/><text x="${x(P)+(P>xmax*0.8?-10:10)}" y="${y(S)+(l==='v̄'?16:-8)}" text-anchor="${P>xmax*0.8?'end':'start'}" font-size="12" font-weight="600" fill="${c}">${l}${P>xmax?' →':''}</text>`;
+ s+=pt(ODC.pv,ODC.sv,'var(--acid)','v̄')+pt(ODC.pa,ODC.sa,'var(--alk)','a');
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">PO₂, ${gU()}</text>`;
+ svg.innerHTML=s;
+}
+const ro=new ResizeObserver(()=>{drawIso();drawOdc()});ro.observe($('ifig'));ro.observe($('ofig'));
+
+function update(){
+ save();
+ const x=X(),o=oxy(x),pfU=st.gu==='kPa'?o.PF/KPA:o.PF;
+ for(const c of $('presets').children)c.setAttribute('aria-pressed',String(c.dataset.p===st.pre));
+ for(const c of $('gu').children)c.setAttribute('aria-pressed',String(c.dataset.u===st.gu));
+ for(const c of $('hu').children)c.setAttribute('aria-pressed',String(+c.dataset.u===st.hu));
+ $('h-dpa').textContent=`Change in PaO₂, ${gU()}`;
+
+ const cell=(v,l,h)=>`<div><b${h?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(gP(o.PaO2),'PaO₂, '+gU(),o.PaO2<60)+cell(n0(o.SaO2*100)+'%','SaO₂',o.SaO2<0.9)+cell(st.gu==='kPa'?n1(pfU):n0(pfU),'P/F, '+gU(),o.PF<=300)+cell(n0(o.DO2),'DO₂, mL/min',o.DO2<500)+cell(n0(o.SvO2*100)+'%','SvO₂',o.SvO2<0.6);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+
+ const band=o.PF>300?'':o.PF>200?'mild':o.PF>100?'moderate':'severe';
+ const vd=$('verdict'),bad=o.PaO2<60||o.SvO2<0.6||o.limited;
+ vd.className='verdict'+(bad?' a':'');
+ let head=o.PaO2<60?'Hypoxaemia':o.PF<=300?'Impaired gas exchange':'Adequate arterial oxygenation';
+ if(o.SvO2<0.6&&o.PaO2>=60)head+=', but low venous saturation';
+ vd.innerHTML=`${head}: PaO₂ ${gP(o.PaO2)} ${gU()} on ${n0(st.fio2*100)}% oxygen<small>P/F ${st.gu==='kPa'?n1(pfU):n0(pfU)} ${gU()}${band?` — the ${band} ARDS band, if PEEP is at least 5 cmH₂O and the other criteria are met`:''}. A–a gradient ${gP(o.Aa)} ${gU()}.</small>`;
+
+ // Iso-shunt
+ const fs=Array.from({length:59},(_,i)=>0.21+0.79*i/58);
+ const lines=SH.map(sv=>({s:sv,cur:false,pts:fs.map(fi=>[fi,oxy({...x,fio2:fi,shunt:sv},true).PaO2])}));
+ lines.push({s:st.shunt,cur:true,pts:fs.map(fi=>[fi,oxy({...x,fio2:fi},true).PaO2])});
+ ISO={lines,fio2:st.fio2,pao2:o.PaO2};drawIso();
+ $('isoKey').innerHTML=`<span><b style="border-color:var(--ink)"></b>this patient's shunt (${n0(st.shunt*100)}%)</span><span><b style="border-color:var(--grey)"></b>shunt 0–50%</span><span><i style="background:var(--alk);border-radius:50%"></i>now</span><span>lines use Hb ${hbS(st.hb)}, PaCO₂ ${gP(st.paco2)} ${gU()} and a–v̄ difference ${n1(o.D)} mL/dL</span>`;
+ ODC={pH:st.ph,T:st.temp,p50:o.P50,pa:o.PaO2,sa:o.SaO2,pv:o.PvO2,sv:o.SvO2};drawOdc();
+
+ const w=[];
+ if(o.limited)w.push(`Oxygen delivery (${n0(o.DO2)} mL/min) cannot meet a consumption of ${n0(st.vo2)} mL/min: venous blood would be fully desaturated. In reality consumption would fall and lactate would rise.`);
+ if(alveolar(st.fio2,st.pb,st.paco2,st.rq)<30)w.push('Alveolar PO₂ is almost zero: hypoventilation or altitude leaves no room for oxygen at this FiO₂.');
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ // Story
+ const at100=oxy({...x,fio2:1},true).PaO2,up10=st.fio2<=0.9?oxy({...x,fio2:st.fio2+0.1},true).PaO2:null,co1=oxy({...x,co:st.co-1>=1?st.co-1:st.co},true).PaO2;
+ let p1=`Breathing ${n0(st.fio2*100)}% oxygen, alveolar PO₂ is ${gP(o.PAO2)} ${gU()}. Blood leaving ventilated alveoli is ${n1(o.Sc*100)}% saturated, but ${n0(st.shunt*100)}% of the cardiac output bypasses them and returns ${n0(o.SvO2*100)}% saturated, so the mix reaches ${n1(o.SaO2*100)}% and a PaO₂ of ${gP(o.PaO2)} ${gU()}.`;
+ let p2=st.fio2>=0.995?`This is already 100% oxygen.`:`Raising FiO₂ to 100% would take PaO₂ to ${gP(at100)} ${gU()}.`;
+ if(st.shunt>=0.25)p2+=` With a shunt this large, extra oxygen reaches only the blood that is already nearly saturated; the shunted blood never sees it. That is why the iso-shunt lines flatten above 30%: recruitment (PEEP, proning) that reduces the shunt does more than oxygen.`;
+ else if(up10!=null)p2+=` Each extra 10% of oxygen adds about ${gP(up10-o.PaO2)} ${gU()} here, because the shunt is small enough for oxygen to work.`;
+ if(st.co-1>=1)p2+=` Venous blood matters too: if cardiac output fell by 1 L/min, the shunted blood would return more desaturated and PaO₂ would drop to ${gP(co1)} ${gU()}, with no change in the lungs.`;
+ const p3=`Delivery is ${n0(o.DO2)} mL/min against a consumption of ${n0(o.vo2)} mL/min, an extraction of ${n0(o.ER*100)}%. Normal extraction is about 25%; above 50–60% tissues usually start to run short.`;
+ $('story').innerHTML=`<p>${p1}</p><p>${p2}</p><p>${p3}</p>`;
+
+ // Cascade
+ const C=[['Inspired',o.PIO2],['Alveolar',o.PAO2],['Arterial',o.PaO2],['Mixed venous',o.PvO2]],cmax=Math.max(o.PIO2,1);
+ $('cascade').innerHTML=C.map(([l,v],i)=>`<div class="br"><span class="l">${l} PO₂</span><div class="tr"><i style="left:0;width:${Math.max(0,v/cmax*100)}%;background:${['var(--grey)','var(--alk-s)','var(--alk)','var(--acid)'][i]}"></i></div><span class="v">${gP(v)} ${gU()}</span></div>`).join('');
+
+ // Sensitivities
+ const tries=[['FiO₂ +10%',{fio2:Math.min(1,st.fio2+0.1)}],['Shunt −10%',{shunt:Math.max(0,st.shunt-0.1)}],['Cardiac output +1',{co:st.co+1}],[`Hb +${+(1/HBU[st.hu].f).toFixed(1)} ${HBU[st.hu].n}`,{hb:st.hb+1}],['Consumption −10%',{vo2:st.vo2*0.9}]];
+ const R=tries.map(([l,ch])=>{const q=oxy({...x,...ch});return[l,q.PaO2-o.PaO2,q.DO2-o.DO2]});
+ const barsHTML=(rows,i,lim,fmt)=>rows.map(r=>{const v=r[i],w=Math.min(Math.abs(v)/lim,1)*50,c=v<0?'var(--acid)':'var(--alk)';return `<div class="br"><span class="l">${r[0]}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${fmt(v)}</span></div>`}).join('');
+ const lp=Math.max(...R.map(r=>Math.abs(r[1])),1e-6),ld=Math.max(...R.map(r=>Math.abs(r[2])),1e-6);
+ $('sensP').innerHTML=barsHTML(R,1,lp,v=>gS(v));$('sensD').innerHTML=barsHTML(R,2,ld,v=>sgn(v,0));
+
+ const sf=o.SaO2<=0.97?n0(o.SF):'—';
+ const T=[['Inspired PO₂',gU(),gP(o.PIO2)],['Alveolar PO₂',gU(),gP(o.PAO2)],['Arterial PO₂',gU(),gP(o.PaO2)],['A–a gradient',gU(),gP(o.Aa)],['Expected A–a breathing air, age '+st.age,gU(),gP(st.age/4+4)],
+  ['PaO₂/PAO₂','',n2(o.aA)],['PaO₂/FiO₂',gU(),st.gu==='kPa'?n1(pfU):n0(pfU)],['SpO₂/FiO₂ (if SaO₂ ≤ 97%)','',sf],['P50',gU(),gP(o.P50)],
+  ['End-capillary saturation','%',n1(o.Sc*100)],['Arterial saturation','%',n1(o.SaO2*100)],['Mixed venous saturation','%',n1(o.SvO2*100)],['Mixed venous PO₂',gU(),gP(o.PvO2)],
+  ['End-capillary O₂ content','mL/dL',n1(o.Cc)],['Arterial O₂ content','mL/dL',n1(o.Ca)],['Mixed venous O₂ content','mL/dL',n1(o.Cv)],['Arteriovenous difference','mL/dL',n1(o.D)],
+  ['Oxygen delivery','mL/min',n0(o.DO2)],['Oxygen consumption','mL/min',n0(o.vo2)],['Extraction ratio','%',n0(o.ER*100)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

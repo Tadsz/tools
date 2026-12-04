@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Intracranial pressure-volume curve, live: added volume, compliance, CSF drainage, pulse amplitude and cerebral perfusion pressure.">
+<title>Intracranial pressure and volume</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the other pages.
+   IDEA: the same millilitre costs more pressure the further up the curve you are.
+   PICTURE: Marmarou's exponential curve with the patient on it, a 1 mL step drawn at that point, and the pulse growing with ICP.
+   COLOUR and TYPE: shared tokens; red above the treatment threshold, blue for room left; IBM Plex Sans and Serif.
+   LAYOUT: controls left, live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 3.6em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip b.hi{color:var(--acid)}
+.strip span{font-size:13px;color:var(--mute)}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:320px;margin:4px 0}
+.fig.sm{height:170px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:11em minmax(0,1fr) 5em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br{grid-template-columns:8em minmax(0,1fr) 4.6em}.br .l{font-size:13px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tr i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Intracranial pressure and volume, live</h1>
+  <p>The skull holds brain, blood and cerebrospinal fluid. Add volume and pressure rises exponentially: slowly while CSF and venous blood can be displaced, then steeply. Move the patient along Marmarou's curve and see pressure, compliance, pulse amplitude and perfusion pressure change.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>The curve</h3><div id="f-c"></div>
+  <h3>Volume added or removed</h3><div id="f-v"></div>
+  <h3>Circulation</h3><div id="f-p"></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Pressure–volume curve</h3>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Intracranial pressure against added volume"></svg></div>
+  <div class="key"><span><b style="border-color:var(--ink)"></b>this patient</span><span><b class="d" style="border-color:var(--mute)"></b>normal curve (PVI 26 mL, 10 mmHg)</span><span><b class="d" style="border-color:var(--acid)"></b>treatment threshold 22 mmHg</span><span>the short step shows what 1 mL adds here</span></div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h3>ICP waveform over three beats (illustrative shape)</h3>
+  <div class="fig sm" id="wfig"><svg id="wave" role="img" aria-label="Illustrative intracranial pressure waveform"></svg></div>
+  <p class="note" id="waveNote"></p>
+
+  <h2>What each step does</h2>
+  <div class="two">
+   <div><h3 style="margin-top:0">Intracranial pressure, mmHg</h3><div class="bars" id="sICP"></div></div>
+   <div><h3 style="margin-top:0">Perfusion pressure, mmHg</h3><div class="bars" id="sCPP"></div></div>
+  </div>
+  <p class="note">One step at a time from the current point; the same step is drawn at the normal point for comparison in the text.</p>
+
+  <h2>Numbers</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Pressure–volume relation: ICP = baseline ICP × 10<sup>added volume ÷ PVI</sup>, Marmarou's mono-exponential curve without its small pressure offset. The pressure–volume index (PVI) is the volume that raises pressure tenfold; about 26 mL in adults (Shapiro).</li>
+   <li>The curve describes fast changes, as measured with bolus injections. Over minutes to hours CSF absorption and displacement of venous blood move the baseline, which is why a slowly growing lesion of 50 mL can be tolerated while an acute 10 mL cannot. Set the baseline to where the patient has already compensated to, and use the volume sliders for what changes now.</li>
+   <li>Pulse amplitude = pressure rise from the arterial blood volume pulse, taken as 1.5 mL per beat; it rises in proportion to ICP on an exponential curve, as Avezaat measured. The waveform's shape is illustrative: the second peak is drawn larger as elastance rises.</li>
+   <li>Cerebral perfusion pressure = MAP − ICP, with MAP measured at the level of the head. Autoregulation, cerebral blood flow and the upper breakpoint of the curve are not modelled.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Sources.</b> Exponential pressure–volume model and the PVI: Marmarou, Shulman &amp; Rosende, J Neurosurg 1978 (<a href="https://doi.org/10.3171/jns.1978.48.3.0332">doi</a>); normal adult PVI 25.9 ± 3.7 mL: Shapiro, Marmarou &amp; Shulman, Ann Neurol 1980 (<a href="https://doi.org/10.1002/ana.410070603">doi</a>). Pulse amplitude rising linearly with ICP: Avezaat, van Eijndhoven &amp; Wyper, J Neurol Neurosurg Psychiatry 1979 (<a href="https://doi.org/10.1136/jnnp.42.8.687">doi</a>). Waveform interpretation and compensatory reserve: Czosnyka &amp; Pickard, J Neurol Neurosurg Psychiatry 2004 (<a href="https://doi.org/10.1136/jnnp.2003.033126">doi</a>). Thresholds (ICP above 22 mmHg; CPP 60–70 mmHg): Brain Trauma Foundation guidelines, 4th edition, Carney et al., Neurosurgery 2017 (<a href="https://doi.org/10.1227/NEU.0000000000001432">doi</a>). For education; not for clinical decisions.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const PULSE=1.5; // mL of arterial blood volume per beat
+// x: {pb baseline ICP mmHg, pvi mL, dv added volume mL, map mmHg}
+function icp(x){
+ const p=x.pb*10**(x.dv/x.pvi),E=Math.LN10*p/x.pvi;
+ return{p,E,C:1/E,vpr:p*(10**(1/x.pvi)-1),amp:p*(10**(PULSE/x.pvi)-1),cpp:x.map-p,
+  room:x.pvi*Math.log10(22/x.pb)-x.dv}; // mL still to add before 22 mmHg
+}
+// MODEL END
+
+const F={
+ pvi:{l:'Pressure–volume index',u:'mL',min:5,max:50,s:0.5,d:1,g:'c',ref:'Volume that raises ICP tenfold: about 26 mL in healthy adults, lower in a swollen brain, higher after decompression.'},
+ pb:{l:'Baseline ICP',u:'mmHg',min:3,max:30,s:0.5,d:1,g:'c',ref:'Pressure before the acute changes below: the point the brain has already compensated to.'},
+ les:{l:'New lesion or oedema',u:'mL',min:0,max:40,s:0.5,d:1,g:'v',ref:'Acute additions. A slowly growing lesion is partly offset over hours by CSF absorption, which moves the baseline instead.'},
+ cbv:{l:'Blood volume change',u:'mL',min:-15,max:15,s:0.5,d:1,g:'v',ref:'Vasodilation (high PaCO₂, fever, seizures) and blocked venous outflow add blood; hyperventilation and sedation remove some.'},
+ csf:{l:'CSF drained',u:'mL',min:0,max:20,s:0.5,d:1,g:'v'},
+ map:{l:'Mean arterial pressure',u:'mmHg',min:40,max:140,s:1,d:0,g:'p'},
+};
+const PRE={
+ normal:{n:'Normal',v:{pvi:26,pb:10,les:0,cbv:0,csf:0,map:90}},
+ swollen:{n:'Swollen brain',v:{pvi:12,pb:18,les:0,cbv:0,csf:0,map:90}},
+ haem:{n:'Expanding haematoma',v:{pvi:18,pb:12,les:8,cbv:0,csf:0,map:95}},
+ evd:{n:'Swollen, with drain',v:{pvi:12,pb:18,les:0,cbv:0,csf:4,map:90}},
+ crani:{n:'After craniectomy',v:{pvi:45,pb:10,les:8,cbv:0,csf:0,map:85}},
+};
+const NORM={pb:10,pvi:26};
+const $=id=>document.getElementById(id);
+const st={pre:'normal',...PRE.normal.v};
+try{const s=JSON.parse(localStorage.getItem('icp-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('icp-1',JSON.stringify(st))}catch(e){}};
+const dvOf=s=>s.les+s.cbv-s.csf;
+const X=s=>({pb:s.pb,pvi:s.pvi,dv:dvOf(s),map:s.map});
+
+for(const g of ['c','v','p'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref">${f.ref||''}</div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=st[k];const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=+r.value;n.value=+(+r.value).toFixed(f.d);st.pre='custom';update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=v;st.pre='custom';update()}});
+ n.addEventListener('blur',()=>sync(k));}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pre=b.dataset.p;Object.assign(st,PRE[st.pre].v);syncAll();update()});
+
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+
+let CH=null;
+function draw(){
+ const fig=$('fig'),svg=$('chart');if(!CH)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=44,R=12,T=10,B=30,x0=-30,x1=CH.xmax,ym=80;
+ const x=v=>L+(W-L-R)*(v-x0)/(x1-x0),y=v=>T+(H-T-B)*(1-Math.max(0,Math.min(v,ym))/ym);
+ const curve=(pb,pvi)=>{const p=[];for(let i=0;i<=120;i++){const v=x0+(x1-x0)*i/120,q=pb*10**(v/pvi);if(q>ym*1.05)break;p.push(x(v).toFixed(1)+','+y(q).toFixed(1))}return p.join(' ')};
+ let s='';
+ for(const t of ticks(0,ym,4))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t}</text>`;
+ for(const t of ticks(x0,x1,7))s+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${fx(t,0)}</text>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y(22)}" y2="${y(22)}" stroke="var(--acid)" stroke-dasharray="5 4"/><text x="${W-R}" y="${y(22)-5}" text-anchor="end" font-size="11" fill="var(--acid)">22 mmHg</text>`;
+ s+=`<polyline fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4" points="${curve(NORM.pb,NORM.pvi)}"/>`;
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.6" points="${curve(CH.pb,CH.pvi)}"/>`;
+ const p1=CH.p*10**(1/CH.pvi);
+ if(CH.p<ym){s+=`<polyline fill="none" stroke="var(--acid)" stroke-width="3" points="${x(CH.dv)},${y(CH.p)} ${x(CH.dv+1)},${y(CH.p)} ${x(CH.dv+1)},${y(p1)}"/>`;
+  s+=`<circle cx="${x(CH.dv)}" cy="${y(CH.p)}" r="6.5" fill="var(--bg)" stroke="var(--acid)" stroke-width="3"/>`}
+ else s+=`<text x="${W-R}" y="${T+12}" text-anchor="end" font-size="12" fill="var(--acid)">ICP ${n0(CH.p)} mmHg, off the chart ↑</text>`;
+ s+=`<text x="${(L+W-R)/2}" y="${H}" text-anchor="middle" font-size="12" fill="var(--mute)">volume added, mL</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--mute)">ICP, mmHg</text>`;
+ svg.innerHTML=s;
+}
+function drawWave(){
+ const fig=$('wfig'),svg=$('wave');if(!CH)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const L=44,R=12,T=8,B=24,o=CH,lo=Math.max(0,Math.floor((o.p-o.amp*0.7-2)/5)*5),hi=Math.ceil((o.p+o.amp*1.1+2)/5)*5;
+ const x=t=>L+(W-L-R)*t/3,y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ const r=Math.min(1.8,0.5+0.35*o.E),g=(t,m,s)=>Math.exp(-(((t-m)/s)**2));
+ const shape=t=>g(t,0.1,0.04)+r*g(t,0.26,0.06)+0.45*g(t,0.48,0.07);
+ let mx=-1,mn=9;for(let t=0;t<0.8;t+=0.005){const v=shape(t);mx=Math.max(mx,v);mn=Math.min(mn,v)}
+ let mean=0;for(let t=0;t<0.8;t+=0.005)mean+=(shape(t)-mn)/(mx-mn)*0.005/0.8;
+ const pts=[];for(let t=0;t<=3;t+=0.01){const ph=t%0.8,v=o.p+o.amp*((shape(ph)-mn)/(mx-mn)-mean);pts.push(x(t).toFixed(1)+','+y(v).toFixed(1))}
+ let s='';
+ for(const t of ticks(lo,hi,3))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${t}</text>`;
+ for(const t of [0,1,2,3])s+=`<text x="${x(t)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${t} s</text>`;
+ s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${pts.join(' ')}"/>`;
+ svg.innerHTML=s;$('waveNote').textContent=`Pulse amplitude ${n1(o.amp)} mmHg. ${r>1.05?'The second peak (P2) now exceeds the first (P1), a sign that compliance is falling.':'The first peak (P1) still leads, as in a compliant system.'}`;
+}
+const ro=new ResizeObserver(()=>{draw();drawWave()});ro.observe($('fig'));ro.observe($('wfig'));
+
+function update(){
+ save();
+ const x=X(st),o=icp(x),n=icp({...NORM,dv:0,map:st.map});
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',String(b.dataset.p===st.pre));
+ const big=o.p>150,cap=(v,f)=>big?'—':f(v);
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const strip=cell(big?'>150':n1(o.p),'ICP, mmHg',o.p>22)+cell(big?'&lt;0':n0(o.cpp),'CPP, mmHg',o.cpp<60)+cell(cap(o.C,n2),'Compliance, mL/mmHg',o.C<0.5)+cell(cap(o.vpr,n1),'1 mL adds, mmHg',o.vpr>2)+cell(cap(o.amp,n1),'Pulse amp., mmHg');
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const vd=$('verdict');vd.className='verdict'+(o.p>22||o.cpp<60?' a':'');
+ const head=big?'Pressure beyond any survivable range':o.p>22?`Intracranial hypertension: ${n1(o.p)} mmHg`:o.room<3?`ICP ${n1(o.p)} mmHg, with almost no room left`:o.room<6?`ICP ${n1(o.p)} mmHg, with little room left`:`ICP ${n1(o.p)} mmHg, with room to spare`;
+ vd.innerHTML=`${head}<small>${o.room>0?`About ${n1(o.room)} mL more, added quickly, would take it to 22 mmHg.`:`It is ${n1(-o.room)} mL past the 22 mmHg threshold.`}${big?'':` Perfusion pressure ${n0(o.cpp)} mmHg${o.cpp<60?', below the 60 mmHg lower target in brain injury':''}.`}</small>`;
+ CH={pb:st.pb,pvi:st.pvi,dv:x.dv,p:o.p,amp:o.amp,E:o.E,xmax:Math.max(60,Math.ceil((x.dv+15)/10)*10)};draw();drawWave();
+
+ const w=[];if(o.cpp<50&&!big)w.push(`Perfusion pressure ${n0(o.cpp)} mmHg: the brain is at risk of ischaemia.`);if(o.p>=st.map)w.push('ICP has reached arterial pressure: there is no perfusion pressure left.');
+ if(o.p>60)w.push('Above about 60 mmHg the curve has an upper breakpoint where autoregulation fails (Avezaat); the exponential model no longer applies.');
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ const drain=icp({...x,dv:x.dv-5}),nd=icp({...NORM,dv:-5,map:st.map});
+ const p1=`The volumes add up to <b>${sgn(x.dv,0)} mL</b> on a curve with a pressure–volume index of ${n1(st.pvi)} mL, which puts ICP at <b>${n1(o.p)} mmHg</b>. Here each extra millilitre adds ${n1(o.vpr)} mmHg; on a normal curve at 10 mmHg it would add ${n1(n.vpr)}.`;
+ const p2=`That steepness works both ways: draining 5 mL of CSF lowers ICP by ${n1(o.p-drain.p)} mmHg here, but by only ${n1(n.p-nd.p)} mmHg on the normal curve. Small removals help most when compliance is worst.`;
+ const p3=`Pulse amplitude grows in proportion to ICP on this curve (${n1(o.amp)} mmHg now), which is why a rising amplitude, and a second peak overtaking the first, warn of exhausted reserve before the mean pressure looks alarming.`;
+ $('story').innerHTML=`<p>${p1}</p><p>${p2}</p><p>${p3}</p>`;
+
+ const tries=[['Drain 5 mL CSF',{csf:st.csf+5}],['Lesion +10 mL',{les:st.les+10}],['Blood volume −5 mL',{cbv:st.cbv-5}],['Blood volume +5 mL',{cbv:st.cbv+5}],['Compliance −20%',{pvi:st.pvi*0.8}],['MAP +10 mmHg',{map:st.map+10}]];
+ const RS=tries.map(([l,ch])=>{const q=icp(X({...st,...ch}));return[l,q.p-o.p,q.cpp-o.cpp]});
+ const bars=(i,el,good)=>{const lim=Math.max(...RS.map(r=>Math.abs(r[i])),1);el.innerHTML=RS.map(r=>{const v=r[i],w=Math.min(Math.abs(v)/lim,1)*50,c=(good?v>0:v<0)?'var(--alk)':'var(--acid)';return `<div class="br"><span class="l">${r[0]}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${sgn(v,1)}</span></div>`}).join('')};
+ bars(1,$('sICP'),false);bars(2,$('sCPP'),true);
+
+ const T=[['Added volume (lesion + blood − CSF)','mL',sgn(x.dv,1)],['Intracranial pressure','mmHg',n1(o.p)],['Elastance (dP/dV)','mmHg/mL',n2(o.E)],['Compliance (dV/dP)','mL/mmHg',n2(o.C)],
+  ['Rise for a 1 mL bolus (VPR)','mmHg/mL',n2(o.vpr)],['Pulse amplitude','mmHg',n1(o.amp)],['Volume left before 22 mmHg','mL',o.room>0?n0(o.room):'none'],['Cerebral perfusion pressure','mmHg',n0(o.cpp)]];
+ $('tbl').innerHTML='<tbody>'+T.map(([l,u,v])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${v}</td></tr>`).join('')+'</tbody>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>
