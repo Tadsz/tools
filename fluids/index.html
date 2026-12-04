@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Stewart simulator for intravenous fluids: choose a fluid and a volume and see how SID, ATOT and pH respond.">
+<title>Fluids and SID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm, like the acid-base page it sits beside.
+   IDEA: an infusion bag emptying into the extracellular fluid; every litre pulls plasma SID toward the fluid's own SID.
+   PICTURE: pH against volume for the chosen fluid beside saline, Ringer's lactate and Plasma-Lyte, current volume marked.
+   COLOUR and TYPE: the acid-base tokens: red acidifying, blue alkalinising, orange for lactate; IBM Plex Sans and Serif.
+   LAYOUT: controls left (fluid first, then patient), live results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#d3e0fb,#1c2c4f);
+ --lac:light-dark(#c2410c,#fb923c);--sig:light-dark(#eeb1aa,#9b4438);--on:light-dark(#ffffff,#0f1216);
+ --grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:28px 0 10px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number],.gi input{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 3.6em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+.box{border-bottom:1px solid var(--rule);padding:10px 0}
+.box summary{font-size:15px;font-weight:500;cursor:pointer;min-height:32px}
+.box summary span{font-weight:400;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:8px 0}
+.gi{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.1}
+.strip span{font-size:13px;color:var(--mute)}
+.strip em{font-style:normal;white-space:nowrap}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}.verdict.k{color:var(--alk)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400}
+.fig{position:relative;height:260px;margin:4px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bars{margin:6px 0 4px}
+.br{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.6em;align-items:center;gap:10px;min-height:34px}
+.br .l{font-size:14px}
+.br .v{font-size:14px;text-align:right;white-space:nowrap}
+.tr{position:relative;height:20px;background:var(--track);border-radius:4px}
+.tr.mid::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--mute)}
+.tr i{position:absolute;top:0;bottom:0;border-radius:3px;transition:width .12s,left .12s}
+.br.big .tr{height:26px}.br.big .l{font-weight:600}
+.axis{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.6em;gap:10px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i,.ggl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.txt{margin-top:12px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.u2{color:var(--mute);font-size:13px;text-align:left}
+.gg{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px 10px;align-items:center}
+.gg span{font-size:14px}
+.gb{display:flex;height:40px;border-radius:4px;overflow:hidden;background:var(--track)}
+.gb i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;line-height:1.15;text-align:center;overflow:hidden;white-space:nowrap;transition:flex-basis .12s;border-right:1px solid var(--bg)}
+.ggl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}
+ .br,.axis{grid-template-columns:7em minmax(0,1fr) 4em}.br .l{font-size:13px}.grid{grid-template-columns:minmax(0,1fr)}.gg{grid-template-columns:6.5em minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tr i,.gb i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Fluids and SID, live</h1>
+  <p>Choose a fluid and a volume. The page mixes it into the extracellular fluid and shows how SID, A<sub>TOT</sub> and pH respond, using the same Stewart model as the acid-base page.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Fluid</h3>
+  <div class="chips" id="fluids"></div>
+  <div id="ffields"></div>
+  <details class="box"><summary>Composition per litre: <span id="fsum"></span></summary><div class="grid" id="comp"></div>
+   <p class="note">Concentrations in mmol/L, albumin in g/L. Editing any value makes a custom fluid. Formulations differ between manufacturers, so check the label of the product you use.</p></details>
+  <h3>Patient</h3>
+  <div class="chips" id="patients"></div>
+  <div id="pfields"></div>
+  <details class="box"><summary>Blood before the infusion</summary><div class="grid" id="blood"></div>
+   <p class="note">Calcium and magnesium as total concentrations, in mmol/L.</p></details>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>pH as the volume rises, for this patient</h3>
+  <div class="fig" id="fig"><svg id="chart" role="img" aria-label="pH against infused volume"></svg></div>
+  <div class="key" id="chartKey"></div>
+  <div id="warn"></div>
+  <h3>Change in pH, split by Stewart's independent variables</h3>
+  <div class="bars" id="effects"></div>
+  <div class="axis"><span></span><div id="effAxis"></div><span></span></div>
+  <div class="key"><span><i style="background:var(--acid)"></i>acidifying</span><span><i style="background:var(--alk)"></i>alkalinising</span><span>averaged over every order of change, so the bars add up</span></div>
+  <h3>Strong ion difference of the fluid, against what this patient needs</h3>
+  <div class="bars" id="sidbars"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>Where the SID change comes from</h2>
+  <h3>Shift in SID (strong ions) or in A<sub>TOT</sub> charge at pH 7.42, mEq/L</h3>
+  <div class="bars" id="deltas"></div>
+  <div class="axis"><span></span><div id="dAxis"></div><span></span></div>
+  <p class="note" id="deltaNote" style="margin-top:8px"></p>
+
+  <h2>Before and after</h2>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <h2>Gamblegram</h2>
+  <div class="gg" id="gg"></div>
+  <div class="ggl" id="ggl"></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>The fluid mixes instantly with the extracellular fluid, a share of total body water. Water then moves between cells and extracellular fluid until effective osmolality, taken as 2 × (Na⁺ + K⁺), is equal on both sides; this is why 5% glucose mostly enters cells and hypertonic fluids draw water out.</li>
+   <li>Sodium, potassium, calcium, magnesium, chloride, phosphate, lactate and unmeasured anions stay in the extracellular fluid. In reality cells and bone buffer potassium, calcium and magnesium, and the kidneys excrete over hours; neither is modelled.</li>
+   <li>Albumin stays in the plasma. With crystalloids, plasma volume grows in proportion to the extracellular fluid; an albumin solution's own volume stays in the plasma (iso-oncotic; 20% albumin would expand plasma more).</li>
+   <li>Lactate and acetate (or malate) are metabolised to the fraction set; gluconate is treated as not metabolised. The patient's own lactate and unmeasured anions change only by dilution.</li>
+   <li>PCO₂ stays as measured unless you change it. Bicarbonate is not a strong ion, so bicarbonate solutions act through their sodium.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Model.</b> Stewart's charge balance as on the acid-base page: HCO₃⁻ = 24.4 × PCO₂ / [H⁺]; albumin and phosphate charges from the Figge–Fencl linear formulas; CO₃²⁻, OH⁻ and H⁺ included (Stewart 1981, Table 7.1). Standard base excess from the Van Slyke equation. The pH effects are Shapley values: each is averaged over every order in which SID, A<sub>TOT</sub> and PCO₂ could change.</p>
+ <p><b>Sources.</b> Neutral SID equals plasma bicarbonate: Morgan, Venkatesh &amp; Hall, Crit Care Med 2002 (<a href="https://doi.org/10.1097/00003246-200201000-00022">doi</a>), 23.7 mEq/L in diluted blood. 4% albumin as acidifying as saline: Morgan et al., Anaesth Intensive Care 2009 (<a href="https://doi.org/10.1177/0310057X0903700304">doi</a>). Unmeasured-anion surge with Plasma-Lyte 148: Morgan et al., Anaesth Intensive Care 2008 (<a href="https://doi.org/10.1177/0310057X0803600611">doi</a>). Fluid compositions and in vivo rules: Muir, J Vet Intern Med 2017 (<a href="https://doi.org/10.1111/jvim.14803">doi</a>). For education; not for prescribing.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+const K3=6e-11,KW=4.4e-14,KC=24.4,PH_REF=7.422; // Stewart 1981 Table 7.1; KC from pK 6.1, S 0.0307
+const slA=pH=>0.123*pH-0.631,slP=pH=>0.309*pH-0.469; // Figge–Fencl charge per g/L albumin, per mmol/L phosphate
+function parts(pH,pc,alb,p){
+ const Hn=10**(9-pH),HCO3=KC*pc/Hn,Alb=alb*slA(pH),Pi=p*slP(pH);
+ const minor=K3*1e9*HCO3/Hn+KW*1e12/Hn-Hn*1e-6; // CO3(2-) in mEq, OH-, minus H+
+ return{Hn,HCO3,Alb,Pi,A:Alb+Pi,minor,BB:HCO3+Alb+Pi+minor};
+}
+function solve(SID,alb,p,pc){let lo=5,hi=9.5;for(let i=0;i<64;i++){const m=(lo+hi)/2;if(parts(m,pc,alb,p).BB<SID)lo=m;else hi=m}return(lo+hi)/2}
+const sbe=(hco3,pH)=>0.93*(hco3-24.4+14.83*(pH-7.4)); // Van Slyke, standard base excess
+const ION=['na','k','ca','mg','cl','lac','ace','glu','hco3','alb'];
+const full=f=>Object.fromEntries(ION.map(k=>[k,+(f&&f[k])||0]));
+function fluidInfo(fl,met){const f=full(fl),bag=f.na+f.k+2*f.ca+2*f.mg-f.cl-f.lac-f.ace-f.glu;return{bag,eff:bag+met*(f.lac+f.ace),osm:2*(f.na+f.k)}}
+function plasma(B){const c=parts(B.ph,B.pc,B.alb,B.p),SIDa=B.na+B.k+2*B.ca+2*B.mg-B.cl;return{...c,pH:B.ph,pc:B.pc,SID:c.BB,SIDa,SIG:SIDa-c.BB-B.lac,sbe:sbe(c.HCO3,B.ph)}}
+function split(S0,S1){ // Shapley: each pH effect averaged over all six orders of change, so they add up
+ const V=[];for(let m=0;m<8;m++)V.push(solve(m&1?S1.SID:S0.SID,m&2?S1.alb:S0.alb,m&2?S1.p:S0.p,m&4?S1.pc:S0.pc));
+ const phi=b=>{let t=0;for(let m=0;m<8;m++){if(m&b)continue;const n=(m&1?1:0)+(m&2?1:0)+(m&4?1:0);t+=(n===1?1/6:1/3)*(V[m|b]-V[m])}return t};
+ return{SID:phi(1),A:phi(2),PC:phi(4)};
+}
+// B: measured plasma before; body: {wt kg, tbw fraction, ecf share of body water}; fl: fluid per litre (mmol/L, albumin g/L)
+function infuse(B,body,fl,V,met,dpc,opt){
+ opt=opt||{};const f=full(fl),b=plasma(B);
+ const TBW0=body.wt*body.tbw,ECF0=TBW0*body.ecf,ICF0=TBW0-ECF0,PV0=ECF0*(opt.pv||0.25);
+ const p0=2*(B.na+B.k),osm=opt.iso?p0:2*(f.na+f.k);          // effective osmolality ~ 2 x (Na + K)
+ const eo=ECF0*p0+V*osm,io=ICF0*p0,TBW1=TBW0+V,p1=(eo+io)/TBW1,ECF1=eo/p1,ICF1=io/p1; // water follows osmoles
+ const mix=(x,y)=>(x*ECF0+y*V)/ECF1;
+ const PV1=f.alb>0?PV0/ECF0*(ECF1-V)+V:PV0*ECF1/ECF0;           // albumin solutions stay in the plasma
+ const a={na:mix(B.na,f.na),k:mix(B.k,f.k),ca:mix(B.ca,f.ca),mg:mix(B.mg,f.mg),cl:mix(B.cl,f.cl),
+  lac:mix(B.lac,f.lac*(1-met)),sig:mix(b.SIG,f.ace*(1-met)+f.glu),p:mix(B.p,0),alb:(B.alb*PV0+f.alb*V)/PV1,pc:B.pc+dpc};
+ a.SIDa=a.na+a.k+2*a.ca+2*a.mg-a.cl;
+ a.pH=solve(a.SIDa-a.lac-a.sig,a.alb,a.p,a.pc);Object.assign(a,parts(a.pH,a.pc,a.alb,a.p));a.SID=a.BB;a.sbe=sbe(a.HCO3,a.pH);
+ const out={b,a,vol:{TBW0,ECF0,ICF0,PV0,TBW1,ECF1,ICF1,PV1,p0,p1,shift:ECF1-ECF0-V},neutral:b.HCO3+b.minor,fluid:fluidInfo(fl,met)};
+ if(!opt.fast)out.eff=split({SID:b.SID,alb:B.alb,p:B.p,pc:B.pc},{SID:a.SID,alb:a.alb,p:a.p,pc:a.pc});
+ return out;
+}
+// MODEL END
+
+// Fluids (Muir 2017 Table 2; 4% albumin vehicle SID 12 per Morgan 2009). mmol/L; albumin g/L
+const FL={
+ saline:{n:'0.9% saline',c:{na:154,cl:154},vmax:10,v:2},
+ rl:{n:"Ringer's lactate",c:{na:130,k:4,ca:1.5,cl:109,lac:28},vmax:10,v:2},
+ pl:{n:'Plasma-Lyte 148',c:{na:140,k:5,mg:1.5,cl:98,ace:27,glu:23},vmax:10,v:2},
+ alb4:{n:'4% albumin',c:{na:140,cl:128,alb:40},vmax:5,v:1},
+ d5:{n:'5% glucose',c:{},vmax:5,v:1},
+ hs3:{n:'3% saline',c:{na:513,cl:513},vmax:1,v:0.25},
+ bic14:{n:'1.4% bicarbonate',c:{na:167,hco3:167},vmax:3,v:1},
+ bic84:{n:'8.4% bicarbonate',c:{na:1000,hco3:1000},vmax:0.5,v:0.1},
+};
+const COMPARE=[['saline','var(--acid)'],['rl','var(--lac)'],['pl','var(--alk)']];
+const PT={
+ normal:{n:'Normal',v:{ph:7.42,pc:38,na:142,k:4.1,ca:2.3,mg:0.8,cl:106,lac:1.1,alb:44,p:1}},
+ sepsis:{n:'Septic shock',v:{ph:7.28,pc:32,na:138,k:4.1,ca:2.1,mg:0.8,cl:109,lac:4.2,alb:24,p:1.6}},
+ dka:{n:'Ketoacidosis',v:{ph:7.12,pc:22,na:134,k:5.2,ca:2.3,mg:0.9,cl:98,lac:2,alb:42,p:1.8}},
+ vomit:{n:'Vomiting',v:{ph:7.52,pc:46,na:136,k:3.1,ca:2.3,mg:0.8,cl:88,lac:1.3,alb:42,p:1}},
+};
+const FF=[{id:'V',l:'Volume infused',u:'L',min:0,max:10,s:0.05,d:2},{id:'met',l:'Lactate and acetate metabolised',u:'%',min:0,max:100,s:5,d:0,ref:'Gluconate is treated as not metabolised.'}];
+const PF=[{id:'wt',l:'Weight',u:'kg',min:30,max:150,s:1,d:0},{id:'tbw',l:'Body water, share of weight',u:'%',min:40,max:70,s:1,d:0,ref:'About 60% in men, 50% in women and older adults.'},
+ {id:'ecf',l:'Extracellular share of body water',u:'%',min:25,max:45,s:1,d:0,ref:'About one third.'},{id:'dpc',l:'Change in PCO₂ after the infusion',u:'mmHg',min:-20,max:20,s:0.5,d:1,ref:'0 keeps PCO₂ as measured.'}];
+const CF=[['na','Na⁺',1],['k','K⁺',0.5],['ca','Ca²⁺',0.25],['mg','Mg²⁺',0.25],['cl','Cl⁻',1],['lac','Lactate',1],['ace','Acetate, malate',1],['glu','Gluconate',1],['hco3','HCO₃⁻',1],['alb','Albumin, g/L',1]];
+const BF=[['ph','pH',0.01,6.5],['pc','PCO₂, mmHg',0.5,5],['na','Na⁺',0.5,90],['k','K⁺',0.1,1],['ca','Calcium',0.05,0.3],['mg','Magnesium',0.05,0.1],['cl','Cl⁻',0.5,50],['lac','Lactate',0.1,0],['alb','Albumin, g/L',0.5,1],['p','Phosphate',0.05,0.05]];
+
+const $=id=>document.getElementById(id);
+const st={fluid:'saline',comp:{...FL.saline.c},V:2,met:100,wt:70,tbw:60,ecf:33,dpc:0,pt:'normal',B:{...PT.normal.v}};
+try{const s=JSON.parse(localStorage.getItem('fluids-1')||'null');if(s&&typeof s==='object'){
+ for(const k of ['V','met','wt','tbw','ecf','dpc'])if(Number.isFinite(s[k]))st[k]=s[k];
+ if(s.fluid==='custom'||FL[s.fluid])st.fluid=s.fluid;if(s.pt==='custom'||PT[s.pt])st.pt=s.pt;
+ if(s.comp&&typeof s.comp==='object')st.comp=Object.fromEntries(ION.map(k=>[k,Number.isFinite(s.comp[k])?s.comp[k]:0]));
+ if(s.B&&typeof s.B==='object')for(const [k] of BF)if(Number.isFinite(s.B[k]))st.B[k]=s.B[k];}}catch(e){}
+const save=()=>{try{localStorage.setItem('fluids-1',JSON.stringify(st))}catch(e){}};
+const vmax=()=>st.fluid==='custom'?10:FL[st.fluid].vmax;
+const fname=()=>st.fluid==='custom'?'the custom fluid':FL[st.fluid].n;
+
+// Controls
+const fieldHTML=f=>`<div class="f"><div class="fr"><label class="lab" for="${f.id}-n">${f.l}</label><input type="number" id="${f.id}-n" inputmode="${f.min<0?'text':'decimal'}"><span class="u">${f.u}</span></div><input type="range" id="${f.id}-r" aria-label="${f.l} slider">${f.ref?`<div class="ref">${f.ref}</div>`:''}</div>`;
+$('ffields').innerHTML=FF.map(fieldHTML).join('');$('pfields').innerHTML=PF.map(fieldHTML).join('');
+$('fluids').innerHTML=Object.entries(FL).map(([k,f])=>`<button class="chip" data-f="${k}">${f.n}</button>`).join('')+'<button class="chip" data-f="custom">Custom</button>';
+$('patients').innerHTML=Object.entries(PT).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+$('comp').innerHTML=CF.map(([k,l,s])=>`<label class="gi"><span>${l}</span><input type="number" id="c-${k}" step="${s}" min="0" inputmode="decimal"></label>`).join('');
+$('blood').innerHTML=BF.map(([k,l,s])=>`<label class="gi"><span>${l}</span><input type="number" id="b-${k}" step="${s}" inputmode="decimal"></label>`).join('');
+
+function syncSlider(f){
+ const r=$(f.id+'-r'),n=$(f.id+'-n'),max=f.id==='V'?vmax():f.max,step=f.id==='V'?(vmax()<=1?0.01:0.05):f.s;
+ r.min=f.min;r.max=max;r.step=step;n.step=step;r.value=st[f.id];
+ if(document.activeElement!==n)n.value=+(+st[f.id]).toFixed(f.id==='V'&&vmax()<=1?2:f.d);
+}
+function syncGrids(){
+ for(const [k] of CF){const e=$('c-'+k);if(document.activeElement!==e)e.value=+(st.comp[k]||0)}
+ for(const [k] of BF){const e=$('b-'+k);if(document.activeElement!==e)e.value=st.B[k]}
+}
+const syncAll=()=>{[...FF,...PF].forEach(syncSlider);syncGrids()};
+for(const f of [...FF,...PF]){
+ const r=$(f.id+'-r'),n=$(f.id+'-n');
+ r.addEventListener('input',()=>{st[f.id]=+r.value;n.value=+(+r.value).toFixed(f.id==='V'&&vmax()<=1?2:f.d);update()});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=Math.min(f.min,0)){st[f.id]=v;r.value=v;update()}});
+ n.addEventListener('blur',()=>syncSlider(f));
+}
+for(const [k] of CF){const e=$('c-'+k);e.addEventListener('input',()=>{const v=parseFloat(e.value);if(Number.isFinite(v)&&v>=0){st.comp={...st.comp,[k]:v};st.fluid='custom';syncSlider(FF[0]);update()}});e.addEventListener('blur',syncGrids)}
+for(const [k,,,lo] of BF){const e=$('b-'+k);e.addEventListener('input',()=>{const v=parseFloat(e.value);if(Number.isFinite(v)&&v>=lo&&(k!=='ph'||v<=8)){st.B={...st.B,[k]:v};st.pt='custom';update()}});e.addEventListener('blur',syncGrids)}
+$('fluids').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f;
+ if(k!=='custom'){st.fluid=k;st.comp={...FL[k].c};st.V=FL[k].v}else st.fluid='custom';syncAll();update()});
+$('patients').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pt=b.dataset.p;st.B={...PT[st.pt].v};syncAll();update()});
+
+// Formatting
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n1=x=>fx(x,1),n0=x=>fx(x,0);
+const sgn=(x,d)=>{const r=Math.abs(x)<0.5*10**-d?0:x;return(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const fmtV=v=>v<1&&v>0?Math.round(v*1000)+' mL':(+v.toFixed(2))+' L';
+function bars(el,rows,lim,dp){
+ el.innerHTML=rows.map(([l,v,big])=>{const w=Math.min(Math.abs(v)/lim,1)*50,c=v<0?'var(--acid)':'var(--alk)';
+  return `<div class="br${big?' big':''}"><span class="l">${l}</span><div class="tr mid"><i style="left:${v<0?50-w:50}%;width:${w}%;background:${c}"></i></div><span class="v">${Math.abs(v)<0.5*10**-dp?'0':sgn(v,dp)}</span></div>`}).join('');
+}
+const axis=(el,lim,dp)=>el.innerHTML=[-lim,-lim/2,0,lim/2,lim].map(x=>`<span>${x===0?'0':sgn(x,dp)}</span>`).join('');
+function ticks(a,b,n){const s0=(b-a)/n,mag=10**Math.floor(Math.log10(s0)),s=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=s0);const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+
+// Chart
+let chart=null;
+function drawChart(){
+ const fig=$('fig'),svg=$('chart');if(!chart)return;const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const {lines,vm,V,pH0,pHnow}=chart,L=46,R=14,T=12,Bm=28;
+ let lo=pH0,hi=pH0;for(const l of lines)for(const [,y] of l.pts){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+ const mid=(lo+hi)/2,half=Math.max(hi-lo,0.1)*0.58;lo=mid-half;hi=mid+half;
+ const x=v=>L+(W-L-R)*v/vm,y=p=>T+(H-T-Bm)*(hi-p)/(hi-lo);
+ let s='';
+ for(const t of ticks(lo,hi,5))s+=`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${t.toFixed(2)}</text>`;
+ for(const t of ticks(0,vm,W<420?3:5))s+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t===0?'0':fmtV(t)}</text>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y(pH0)}" y2="${y(pH0)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
+ for(const l of lines)s+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.sel?3.2:1.6}" stroke-linejoin="round" stroke-linecap="round" points="${l.pts.map(([v,p])=>x(v).toFixed(1)+','+y(p).toFixed(1)).join(' ')}"/>`;
+ s+=`<line x1="${x(V)}" x2="${x(V)}" y1="${T}" y2="${H-Bm}" stroke="var(--mute)" stroke-dasharray="2 4"/><circle cx="${x(V)}" cy="${y(pHnow)}" r="5.5" fill="var(--bg)" stroke="${chart.sc}" stroke-width="3"/>`;
+ svg.innerHTML=s;
+}
+const ro=new ResizeObserver(drawChart);ro.observe($('fig'));
+
+function update(){
+ save();
+ const body={wt:st.wt,tbw:st.tbw/100,ecf:st.ecf/100},met=st.met/100,V=Math.min(st.V,vmax()),B=st.B;
+ const m=infuse(B,body,st.comp,V,met,st.dpc),b=m.b,a=m.a,E=m.eff,d=a.pH-b.pH,fi=m.fluid,vol=m.vol,name=fname();
+ for(const c of $('fluids').children)c.setAttribute('aria-pressed',String(c.dataset.f===st.fluid));
+ for(const c of $('patients').children)c.setAttribute('aria-pressed',String(c.dataset.p===st.pt));
+ const c=st.comp,parts2=CF.filter(([k])=>c[k]).map(([k,l])=>`${l.replace(', g/L','')} ${+c[k]}`);
+ $('fsum').textContent=`${parts2.length?parts2.join(', '):'no electrolytes'}; SID ${n0(fi.bag)} in the bag, ${n0(fi.eff)} effective; ${n0(fi.osm)} mOsm/L effective`;
+
+ const cell=(v,l,dv,dp)=>`<div><b>${v}</b><span>${l} <em>${sgn(dv,dp)}</em></span></div>`;
+ const strip=cell(a.pH.toFixed(2),'pH',d,2)+cell(n1(a.SID),'SID',a.SID-b.SID,1)+cell(n1(a.cl),'Cl⁻',a.cl-B.cl,1)+cell(n1(a.alb),'Albumin',a.alb-B.alb,1)+cell(n1(a.sbe),'SBE',a.sbe-b.sbe,1);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const word=d<-0.01?'Acidifying':d>0.01?'Alkalinising':'About neutral',vd=$('verdict');
+ const sh=vol.shift,shText=Math.abs(sh)>=0.05?`; ${n1(Math.abs(sh))} L of water ${sh>0?'drawn out of':'moved into'} the cells`:'';
+ vd.className='verdict '+(d<-0.01?'a':d>0.01?'k':'');
+ vd.innerHTML=`${word}: pH ${b.pH.toFixed(2)} → ${a.pH.toFixed(2)} (${sgn(d,2)})<small>${fmtV(V)} of ${name} into ${n1(vol.ECF0)} L of extracellular fluid${shText}</small>`;
+
+ // Chart: this fluid against the standard comparators
+ const vm=vmax(),pts=fl=>Array.from({length:41},(_,i)=>{const v=vm*i/40;return[v,infuse(B,body,fl,v,met,st.dpc,{fast:true}).a.pH]});
+ const sel=COMPARE.find(([k])=>k===st.fluid),selColor=sel?sel[1]:'var(--ink)';
+ const lines=COMPARE.filter(([k])=>k!==st.fluid).map(([k,col])=>({c:col,pts:pts(FL[k].c),n:FL[k].n}));
+ lines.push({c:selColor,pts:pts(st.comp),sel:true,n:st.fluid==='custom'?'Custom fluid':FL[st.fluid].n});
+ chart={lines,vm,V,pH0:b.pH,pHnow:a.pH,sc:selColor};drawChart();
+ $('chartKey').innerHTML=lines.map(l=>`<span><b style="border-color:${l.c};${l.sel?'border-top-width:4px':''}"></b>${l.n}</span>`).join('')+'<span>dashed: pH before</span>';
+
+ const w=[];
+ if(a.sig<0)w.push('Unmeasured anions come out negative before the infusion. Check the blood values and their units.');
+ if(a.pH<6.9||a.pH>7.9)w.push('pH is outside 6.9–7.9, where the linear albumin and phosphate formulas lose accuracy.');
+ if(a.na>160||a.na<120)w.push(`Sodium reaches ${n1(a.na)} mmol/L at this volume.`);
+ $('warn').innerHTML=w.map(x=>`<p class="warn">${x}</p>`).join('');
+
+ const eff=[['Overall',d,1],['SID effect',E.SID],['A<sub>TOT</sub> effect',E.A],['PCO₂ effect',E.PC]];
+ const lim=Math.max(0.1,Math.ceil(Math.max(...eff.map(r=>Math.abs(r[1])))*20)/20);
+ bars($('effects'),eff,lim,2);axis($('effAxis'),lim,2);
+
+ // Fluid SID against the neutral SID
+ const scale=60,colEff=fi.eff<m.neutral-2?'var(--acid)':fi.eff>m.neutral+2?'var(--alk)':'var(--grey)';
+ const srows=[['In the bag',fi.bag,'var(--grey)']];if(Math.abs(fi.eff-fi.bag)>0.05)srows.push(['After metabolism',fi.eff,colEff]);else srows[0][2]=colEff;
+ srows.push(['pH-neutral for this patient',m.neutral,'var(--ink)'],['Plasma, for comparison',b.SID,'var(--grey)']);
+ $('sidbars').innerHTML=srows.map(([l,v,col])=>`<div class="br"><span class="l">${l}</span><div class="tr"><i style="left:0;width:${Math.max(0,Math.min(v/scale,1))*100}%;background:${col}"></i></div><span class="v">${v>scale?'≥ ':''}${n1(v)}</span></div>`).join('');
+
+ // Explanation
+ const f=c,org=[f.lac?'lactate':'',f.ace?'acetate':''].filter(Boolean).join(' and ');
+ let p1=`<b>${name.charAt(0).toUpperCase()+name.slice(1)}</b> has a strong ion difference of ${n1(fi.bag)} mEq/L in the bag`;
+ p1+=org?`, and ${n1(fi.eff)} once ${st.met<100?`${st.met}% of its `:'its '}${org} ${org.includes(' and ')?'are':'is'} metabolised.`:'.';
+ p1+=f.hco3?' Its bicarbonate is not a strong ion; the fluid acts through its sodium.':'';
+ p1+=` For this patient an isotonic crystalloid leaves pH unchanged when its effective SID equals the plasma bicarbonate, ${n1(m.neutral)} mEq/L; Morgan and colleagues measured 23.7 in diluted blood.`;
+ if(f.glu)p1+=' Gluconate is barely metabolised, so it stays as an unmeasured anion and raises the strong ion gap.';
+ if(f.alb)p1+=` It also carries albumin, a weak acid: plasma albumin goes from ${n1(B.alb)} to ${n1(a.alb)} g/L.`;
+ if(!f.na&&!f.k)p1+=' Without electrolytes it acts as free water once the glucose is used: most of it moves into cells, diluting every ion.';
+ else if(fi.osm>vol.p0+30)p1+=` It is hypertonic (${n0(fi.osm)} vs ${n0(vol.p0)} mOsm/kg), so it draws water out of the cells.`;
+ const p2=`Mixed into the extracellular fluid, ${fmtV(V)} moves the SID from ${n1(b.SID)} to ${n1(a.SID)} mEq/L and albumin from ${n1(B.alb)} to ${n1(a.alb)} g/L. The SID change accounts for ${sgn(E.SID,3)} pH, A<sub>TOT</sub> for ${sgn(E.A,3)}${Math.abs(E.PC)>0.0005?` and PCO₂ for ${sgn(E.PC,3)}`:''}.`;
+ $('story').innerHTML=`<p>${p1}</p><p>${p2}</p>`;
+
+ const D=[['Na⁺',a.na-B.na],['K⁺ + Ca + Mg',(a.k+2*a.ca+2*a.mg)-(B.k+2*B.ca+2*B.mg)],['Cl⁻',-(a.cl-B.cl)],['Lactate',-(a.lac-B.lac)],['Unmeasured anions',-(a.sig-b.SIG)],['Albumin',(B.alb-a.alb)*slA(PH_REF)],['Phosphate',(B.p-a.p)*slP(PH_REF)]];
+ const dl=Math.max(5,Math.ceil(Math.max(...D.map(r=>Math.abs(r[1])))/5)*5);
+ bars($('deltas'),D,dl,1);axis($('dAxis'),dl,0);
+ $('deltaNote').innerHTML=`The first five bars are strong ions and add up to the SID change of ${sgn(a.SID-b.SID,1)} mEq/L. The last two are A<sub>TOT</sub>, valued at pH 7.42 so they show concentration changes only.`;
+
+ const rows=[['Extracellular fluid','L',vol.ECF0,vol.ECF1,1],['Plasma volume','L',vol.PV0,vol.PV1,2],['Na⁺','mmol/L',B.na,a.na,1],['K⁺','mmol/L',B.k,a.k,1],['Cl⁻','mmol/L',B.cl,a.cl,1],['Lactate','mmol/L',B.lac,a.lac,1],['Unmeasured anions (SIG)','mEq/L',b.SIG,a.sig,1],['Albumin','g/L',B.alb,a.alb,1],['Phosphate','mmol/L',B.p,a.p,2],['SID, effective','mEq/L',b.SID,a.SID,1],['A⁻','mEq/L',b.A,a.A,1],['HCO₃⁻','mmol/L',b.HCO3,a.HCO3,1],['PCO₂','mmHg',B.pc,a.pc,1],['pH','',b.pH,a.pH,2],['Standard base excess','mEq/L',b.sbe,a.sbe,1]];
+ $('tbl').innerHTML='<thead><tr><th></th><th></th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody>'+rows.map(([l,u,x0,x1,dp])=>`<tr><td>${l}</td><td class="u2">${u}</td><td>${fx(x0,dp)}</td><td>${fx(x1,dp)}</td><td>${sgn(x1-x0,dp)}</td></tr>`).join('')+'</tbody>';
+
+ const cats=x=>[['Na⁺',x.na,'var(--alk-s)','var(--ink)'],['K⁺+Ca+Mg',x.k+2*x.ca+2*x.mg,'var(--alk)','var(--on)']];
+ const ans=(x,lac,sig,A,bb)=>[['Cl⁻',x.cl,'var(--acid-s)','var(--ink)'],['Lactate',lac,'var(--lac)','var(--on)'],['SIG',Math.max(sig,0),'var(--sig)','var(--ink)'],['A⁻',A,'var(--acid)','var(--on)'],['HCO₃⁻',bb,'var(--grey)','var(--ink)']];
+ const G=[['Cations before',cats(B)],['Anions before',ans(B,B.lac,b.SIG,b.A,b.HCO3+b.minor)],['Cations after',cats(a)],['Anions after',ans(a,a.lac,a.sig,a.A,a.HCO3+a.minor)]];
+ const tot=Math.max(...G.map(([,s])=>s.reduce((t,x)=>t+x[1],0)));
+ $('gg').innerHTML=G.map(([l,s])=>`<span>${l}</span><div class="gb">${s.map(([sl,v,col,tc])=>{const pc=Math.max(v,0)/tot*100;return `<i style="flex:0 0 ${pc}%;background:${col};color:${tc}" title="${sl} ${n1(v)}">${pc>9?`${sl}<br>${n1(v)}`:''}</i>`}).join('')}</div>`).join('');
+ $('ggl').innerHTML=[...G[0][1],...G[1][1]].map(([l,,col])=>`<span><i style="background:${col}"></i>${l}</span>`).join('')+'<span>HCO₃⁻ includes CO₃²⁻, OH⁻ and H⁺</span>';
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>
