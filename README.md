@@ -4,19 +4,19 @@ Single-file interactive pages for intensive care teaching and practice, served w
 
 | Page | Folder |
 |---|---|
-| [Acid–base analysis, live](https://tadsz.github.io/tools/acid-base/) | `acid-base/` |
+| [Acid–base analysis](https://tadsz.github.io/tools/acid-base/) | `acid-base/` |
 | [One blood gas, three views](https://tadsz.github.io/tools/three-views/) | `three-views/` |
-| [Fluids and SID, live](https://tadsz.github.io/tools/fluids/) | `fluids/` |
-| [Sodium correction, live](https://tadsz.github.io/tools/sodium/) | `sodium/` |
-| [Ventilator and mechanical power, live](https://tadsz.github.io/tools/ventilator/) | `ventilator/` |
-| [CO₂ and dead space, live](https://tadsz.github.io/tools/co2/) | `co2/` |
-| [Oxygenation, live](https://tadsz.github.io/tools/oxygenation/) | `oxygenation/` |
-| [Venous return and cardiac output, live](https://tadsz.github.io/tools/guyton/) | `guyton/` |
-| [Pressure–volume loops, live](https://tadsz.github.io/tools/pv-loop/) | `pv-loop/` |
-| [Intracranial pressure and volume, live](https://tadsz.github.io/tools/icp/) | `icp/` |
-| [CRRT dose and kinetic eGFR, live](https://tadsz.github.io/tools/kidney/) | `kidney/` |
-| [Propofol bolus and infusion, live](https://tadsz.github.io/tools/propofol/) | `propofol/` |
-| [Evidence and statistics, live](https://tadsz.github.io/tools/stats/) | `stats/` |
+| [Fluids and SID](https://tadsz.github.io/tools/fluids/) | `fluids/` |
+| [Sodium correction](https://tadsz.github.io/tools/sodium/) | `sodium/` |
+| [Ventilator and mechanical power](https://tadsz.github.io/tools/ventilator/) | `ventilator/` |
+| [CO₂ and dead space](https://tadsz.github.io/tools/co2/) | `co2/` |
+| [Oxygenation](https://tadsz.github.io/tools/oxygenation/) | `oxygenation/` |
+| [Venous return and cardiac output](https://tadsz.github.io/tools/guyton/) | `guyton/` |
+| [Pressure–volume loops](https://tadsz.github.io/tools/pv-loop/) | `pv-loop/` |
+| [Intracranial pressure and volume](https://tadsz.github.io/tools/icp/) | `icp/` |
+| [CRRT dose and kinetic eGFR](https://tadsz.github.io/tools/kidney/) | `kidney/` |
+| [Propofol and opioid dosing](https://tadsz.github.io/tools/propofol/) | `propofol/` |
+| [Evidence and statistics](https://tadsz.github.io/tools/stats/) | `stats/` |
 
 ## Adding a page
 
@@ -88,18 +88,30 @@ CRRT effluent dose corrected for predilution and downtime, filtration fraction a
 
 ## propofol
 
-A bolus at minute 0, then an infusion that starts, runs and stops when you say, through a three-compartment model with an effect site, solved exactly with the matrix exponential. Three models: Eleveld (Br J Anaesth 2018, <https://doi.org/10.1016/j.bja.2018.01.018>, with its corrigendum, <https://doi.org/10.1016/j.bja.2018.05.045>), with or without an opioid; Schnider (Anesthesiology 1998, <https://doi.org/10.1097/00000542-199805000-00006>, and 1999, <https://doi.org/10.1097/00000542-199906000-00003>); and Marsh (Br J Anaesth 1991, <https://doi.org/10.1093/bja/67.1.41>) with ke0 1.21/min (Struys et al., Anesthesiology 2000, <https://doi.org/10.1097/00000542-200002000-00021>) or the Diprifusor's 0.26/min. The page reports when the effect-site concentration peaks after the bolus, how long it keeps rising after the pump stops, and when it falls below a wake-up level (by default Schnider's age-adjusted C50 for no response to voice, 2.9 − 0.022 × age µg/mL), to half and to a fifth; how the time to wake grows with the length of the infusion (the effect-site version of Hughes's context-sensitive half-time, Anesthesiology 1992, <https://doi.org/10.1097/00000542-199203000-00003>); where the drug is; and, with Eleveld, the BIS (slopes as in its Table 3: 1.89 below Ce50, 1.47 above; its text equation swaps them).
+Any number of propofol boluses and infusion steps, each at a time you choose, plus an opioid with its own boluses and infusion steps, through three-compartment models with an effect site, solved exactly with the matrix exponential. Overlapping infusion steps add, so stepped and tapered schemes can be built as they are given.
+
+Propofol: Eleveld (Br J Anaesth 2018, <https://doi.org/10.1016/j.bja.2018.01.018>, with its corrigendum, <https://doi.org/10.1016/j.bja.2018.05.045>), with or without an opioid; Schnider (Anesthesiology 1998, <https://doi.org/10.1097/00000542-199805000-00006>, and 1999, <https://doi.org/10.1097/00000542-199906000-00003>); Marsh (Br J Anaesth 1991, <https://doi.org/10.1093/bja/67.1.41>) with ke0 1.21/min (Struys et al., Anesthesiology 2000, <https://doi.org/10.1097/00000542-200002000-00021>) or the Diprifusor's 0.26/min.
+
+Opioids: remifentanil (Minto et al., Anesthesiology 1997, <https://doi.org/10.1097/00000542-199701000-00004>, with its age-dependent ke0); fentanyl (Bae et al., Br J Anaesth 2020, <https://doi.org/10.1016/j.bja.2020.06.066>, allometrically scaled, with Scott and Stanski's ke0 of 0.147/min); sufentanil (Gepts et al., Anesthesiology 1995, <https://doi.org/10.1097/00000542-199512000-00010>, with ke0 = ln 2 ÷ 6.2 min from Scott et al., <https://doi.org/10.1097/00000542-199101000-00007>); alfentanil (Maitre et al., Anesthesiology 1987, <https://pubmed.ncbi.nlm.nih.gov/3099604/>, with ke0 = ln 2 ÷ 1.1 min from Scott et al., <https://doi.org/10.1097/00000542-198503000-00005>). The four are put on one scale by the concentration that halves the MAC of isoflurane — remifentanil 1.37, fentanyl 1.67, sufentanil 0.145 and alfentanil 28.8 ng/mL (Lang et al. 1996, <https://doi.org/10.1097/00000542-199610000-00006>; McEwan et al. 1993, <https://doi.org/10.1097/00000542-199305000-00009>; Brunner et al. 1994, <https://doi.org/10.1093/bja/72.1.42>; Westmoreland et al. 1994, <https://doi.org/10.1213/00000539-199401000-00006>) — so the interaction models can be applied to whichever opioid is chosen.
+
+The page reports when the effect-site concentration peaks after a bolus, how long it keeps rising after the last dose, and when it falls below a wake-up level (by default Schnider's age-adjusted C50 for no response to voice, 2.9 − 0.022 × age µg/mL), to half and to a fifth; how the time to wake grows with the length of the last infusion (the effect-site version of Hughes's context-sensitive half-time, Anesthesiology 1992, <https://doi.org/10.1097/00000542-199203000-00003>); where the drug is; with Eleveld, the BIS (slopes as in its Table 3: 1.89 below Ce50, 1.47 above; its text equation swaps them); and, with an opioid, the chance of tolerating laryngoscopy on the hierarchical model of Bouillon et al. (Anesthesiology 2004, <https://doi.org/10.1097/00000542-200406000-00006>) and a wake-up level lowered by the opioid as Mertens et al. measured (Anesthesiology 2003, <https://doi.org/10.1097/00000542-200308000-00016>). Because the opioid is itself falling, that level rises again as it wears off, and the page solves for the moment the two curves cross.
+
+Two caveats on the interaction, stated on the page as well. Bouillon's own tables are behind a paywall, so its parameters are taken from the open-source Python Anesthesia Simulator, which cites the paper; Hannivoort et al.'s pooled reanalysis of the same structure (Br J Anaesth 2016, <https://doi.org/10.1093/bja/aew060>) gives a propofol Ce50 of 7.58 µg/mL against the 8.44 used here, a remifentanil concentration of 1.36 ng/mL to halve it against 1.12, and a slope of 5.22 against 5.1. And the opioid effect on waking is a one-parameter hyperbola fitted to Mertens's two published concentrations, not a published equation.
 
 Checked:
 
 - Eleveld's reference patient (a man of 35 years, 70 kg, 170 cm, no opioid) gives V1 6.28, V2 25.5, V3 273 L and CL 1.79 L/min as in Table 2, and Q2 1.83 L/min as in the corrigendum; with an opioid, V3 168 L and CL 1.62 L/min, as stanpumpR computes. After a bolus, Ce peaks at 2.91 min (stanpumpR: about 2.9).
 - Marsh peaks 1.61 min after a bolus with ke0 1.21/min and 4.50 min with 0.20/min, the 1.6 and 4.5 min of Struys et al.; with 0.26/min at 3.92 min (quoted as about 4 by Liu et al., Eur J Anaesthesiol 2006, <https://doi.org/10.1017/S0265021506000196>).
 - The Schnider model at its reference covariates peaks 1.53 min after an instant bolus and 1.68 min after an 18 s injection, the median injection time in the study's volunteers; the paper predicted 1.69 min.
-- Roberts's manual 10-8-6 scheme (Anaesthesia 1988, <https://doi.org/10.1111/j.1365-2044.1988.tb09061.x>), designed for a blood concentration of 3 µg/mL, gives 2.6–3.7 µg/mL on Marsh over the first 2 hours (measured: 3.67).
+- Roberts's manual 10-8-6 scheme (Anaesthesia 1988, <https://doi.org/10.1111/j.1365-2044.1988.tb09061.x>), built as three infusion steps after a 1 mg/kg bolus and designed for a blood concentration of 3 µg/mL, gives 2.6–3.7 µg/mL on Marsh from 2 minutes to 2 hours (measured: 3.67). It is one of the page's cases.
 - For stanpumpR's comparison patient (40-year-old man, 70 kg, 170 cm, 2 mg/kg then 100 µg/kg/min), plasma reaches 22.3 and 32.8 µg/mL after the bolus and Ce is 3.0 and 2.8 µg/mL at 30 minutes on Eleveld and Schnider, as stanpumpR reports.
-- The exact solution matches a Runge–Kutta integration to 2 × 10⁻¹³.
+- The opioid parameters reproduce their papers: Minto's V1 5.12 L and CL 2.61 L/min at 40 years and a lean body mass of 55.3 kg, with ke0 0.595/min falling to 0.385 at 70 years; Bae's V1 10.1 L and CL 0.704 L/min at 70 kg, scaling as weight<sup>1.23</sup> and weight<sup>0.313</sup>; Gepts's V1 14.3 L and steady-state volume 339 L; Maitre's V1 7.77 L and CL 0.356 L/min for a man under 40, 15% larger V1 in women and clearance 0.275 L/min at 70 years.
+- Remifentanil's offset barely depends on the infusion: plasma halves in 2.1 min after 1, 3 or 8 hours and the effect site in 4.3 min, against the 3.2 ± 0.9 min and 5.4 ± 1.8 min Kapila et al. measured after 3 hours (Anesthesiology 1995, <https://doi.org/10.1097/00000542-199511000-00009>); their alfentanil values, 47 ± 12 and 54 ± 48 min, bracket the 36 min this page gives. Sufentanil stays ahead of alfentanil at 1, 3 and 8 hours (8, 19 and 31 min against 24, 36 and 42), converging as the case lengthens, as Shafer and Varvel predicted for operations shorter than 6–8 hours (Anesthesiology 1991, <https://doi.org/10.1097/00000542-199101000-00010>).
+- Each opioid ke0 comes from a different study than its kinetics, which moves the time to peak, exactly as Minto et al. warned (Anesthesiology 2003, <https://doi.org/10.1097/00000542-200308000-00014>): the page's peaks after a bolus are remifentanil 1.43 min (1.2 at 20 years, 2.3 at 80), fentanyl 4.25, sufentanil 7.06 and alfentanil 2.99 min, against the 1.6, 3.6, 5.6 and 1.4 min stanpumpR holds its models to. The three-model table lists each, so the shift is visible rather than hidden.
+- The interaction behaves as published at its anchor points: the propofol Ce50 for tolerating laryngoscopy is 8.44 µg/mL alone and exactly half that at 1.12 ng/mL of remifentanil, falling to 3.07 at 2 and 1.91 at 4 ng/mL; the fitted wake-up level reproduces Mertens's 3.5 µg/mL with no remifentanil and 0.6 µg/mL at 7 ng/mL, and passes through 1.47 at 2 ng/mL.
+- The exact solution matches a Runge–Kutta integration to 5 × 10⁻¹⁴ over a schedule of three boluses and three overlapping infusion steps, and to 4 × 10⁻¹³ for a single bolus followed over 90 minutes.
 
-For education; real patients vary widely around these population curves, and the page is not a TCI controller.
+For education; real patients vary widely around these population curves, the two drugs are assumed not to change each other's kinetics, and the page is not a TCI controller.
 
 ## stats
 

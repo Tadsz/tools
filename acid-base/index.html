@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Realtime Stewart acid–base analysis with sliders: SID, ATOT and PCO₂ effects, strong ion gap and gamblegram, plus a Simulate mode where pH is calculated.">
-<title>Live Acid–Base Analysis</title>
+<title>Acid–base analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -12,7 +12,7 @@
    IDEA: a blood-gas printout that answers back; in Simulate mode it becomes Stewart's model, with pH as the output.
    PICTURE: the pH-effect bars (red = acidifying, blue = alkalinising) set large beside the controls.
    COLOUR and TYPE: white ground, ink, red and blue from the original charts, orange for lactate; IBM Plex Sans with tabular figures, Plex Serif title.
-   LAYOUT: controls column left, live report right (sticky on wide screens); on phones a sticky result strip sits above the sliders. */
+   LAYOUT: controls column left, report right (sticky on wide screens); on phones a sticky result strip sits above the sliders. */
 :root{color-scheme:light dark;
  --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
  --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#d3e0fb,#1c2c4f);
@@ -101,7 +101,7 @@ footer p{max-width:none;margin-bottom:8px}
 <div class="wrap">
  <header>
   <a class="home" href="../">← All tools</a>
-  <h1>Acid–base analysis, live</h1>
+  <h1>Acid–base analysis</h1>
   <p>Move any slider and the Stewart analysis rewrites itself. Red pushes pH down (acidifying), blue pushes it up (alkalinising).</p>
  </header>
 
