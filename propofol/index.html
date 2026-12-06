@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Propofol bolus and infusion in a three-compartment model with an effect site: when the effect-site concentration peaks, how it builds during an infusion, and how soon it falls after stopping, with the Eleveld, Schnider and Marsh models.">
+<title>Propofol bolus and infusion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and calm; timing is the point, and every number is a population estimate.
+   IDEA: the brain lags behind plasma on the way up and on the way down; how long the infusion ran decides how fast it falls.
+   PICTURE: plasma and effect-site concentration over time against the wake-up level, zoomed on the start and on stopping,
+            then the effect, where the drug is, and how the time to wake grows with the length of the infusion.
+   COLOUR and TYPE: shared tokens; ink for the effect site, blue for plasma, red for the wake-up level; IBM Plex Sans and Serif.
+   LAYOUT: controls left (case, model, patient, bolus, infusion, waking), results right; phones stack with a sticky strip. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b);--ok:light-dark(#e6efe4,#1d2a1c);
+ --teal:light-dark(#0f766e,#2dd4bf);--vio:light-dark(#7c3aed,#a78bfa);--fat:light-dark(#f2c48d,#7a4b1c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:30px 0 8px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,3vw,48px);align-items:start}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+.ctl{background:var(--panel);border-radius:14px;padding:6px 18px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:13px}
+button,select{font:inherit;color:inherit}
+.chip{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:8px 13px;font-size:14px;min-height:40px;cursor:pointer}
+.chip:hover{border-color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.f{padding:10px 0 8px;border-bottom:1px solid var(--rule)}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-weight:500;font-size:15px}
+.fr input[type=number]{width:84px;flex:none;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.u{flex:0 0 4.6em;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
+.ref,.note{font-size:13px;color:var(--mute)}
+.ctl .ref{margin-top:2px}
+:focus-visible{outline:2px solid var(--alk);outline-offset:2px}
+.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.strip div{background:var(--bg);padding:10px 12px}
+.strip b{display:block;font-size:clamp(18px,2.1vw,24px);font-weight:600;line-height:1.15}
+.strip b.hi{color:var(--acid)}
+.strip span{display:block;font-size:13px;color:var(--mute);line-height:1.35;margin-top:2px}
+.verdict{font-size:clamp(19px,2vw,22px);margin:18px 0 4px;font-weight:500}
+.verdict.a{color:var(--acid)}
+.verdict small{display:block;font-size:15px;color:var(--mute);font-weight:400;margin-top:4px}
+.fig{position:relative;height:300px;margin:4px 0}
+.fig.sm{height:210px}
+.fig.ef{height:190px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.zooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
+.zooms h3{margin-top:16px}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key b{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.key b.d{border-top-style:dashed;border-top-width:2px}
+.key b.t{border-top-width:2px}
+.txt{margin-top:14px}
+.txt p b{font-weight:600}
+.warn{background:var(--acid-s);border-radius:8px;padding:8px 12px;font-size:14px;margin:12px 0 0;max-width:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+th.sel{color:var(--ink)}
+td.sel{font-weight:600}
+#tbl td:first-child{white-space:nowrap}
+#mtbl th{white-space:normal;vertical-align:bottom}
+#mtbl td{white-space:normal}
+tr.stop td{border-top:2px solid var(--mute)}
+details.about{margin-top:18px;color:var(--mute);font-size:15px}
+details.about li{margin-bottom:6px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer>div{border-top:1px solid var(--rule);padding-top:16px}
+footer p{max-width:none;margin-bottom:8px}
+footer a{color:inherit}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static;max-height:none;overflow:visible;padding-right:0}
+ .mstrip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 4px}}
+@media(min-width:901px){.mstrip{display:none}}
+@media(max-width:600px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.strip div:nth-child(n+4){display:none}.strip div{padding:8px 8px}.strip b{font-size:15px;white-space:nowrap}.strip span{font-size:12px}
+ .zooms{grid-template-columns:minmax(0,1fr)}.fig{height:260px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>Propofol bolus and infusion, live</h1>
+  <p>A bolus reaches the blood at once but the brain only minutes later; an infusion keeps filling muscle and fat long after the brain has caught up; and when the pump stops, the effect-site concentration lags for a moment, then falls at a pace set by how long the infusion ran. This page runs the Eleveld, Schnider or Marsh model on your doses to show all three. A teaching aid: real patients scatter widely around these population curves.</p>
+ </header>
+
+ <section class="ctl" aria-label="Inputs">
+  <div class="mstrip" id="mstrip"></div>
+  <h3>Case</h3>
+  <div class="chips" id="presets"></div>
+  <h3>Model</h3>
+  <div class="chips sm" id="models"><button class="chip" data-m="eleveld">Eleveld</button><button class="chip" data-m="schnider">Schnider</button><button class="chip" data-m="marsh">Marsh</button></div>
+  <div class="chips sm" id="opi"><button class="chip" data-o="1">With an opioid</button><button class="chip" data-o="0">Propofol alone</button></div>
+  <div class="chips sm" id="kem"><button class="chip" data-k="1.21">ke0 1.21/min</button><button class="chip" data-k="0.26">ke0 0.26/min (Diprifusor)</button></div>
+  <div class="ref" id="mRef"></div>
+  <div class="chips sm"><button class="chip" id="cmp">Draw the other two models as well</button></div>
+  <h3>Patient</h3>
+  <div class="chips sm" id="sex"><button class="chip" data-s="m">Man</button><button class="chip" data-s="f">Woman</button></div>
+  <div id="f-p"></div>
+  <h3>Bolus, at minute 0</h3>
+  <div id="f-b"></div>
+  <h3>Infusion</h3>
+  <div id="f-i"></div>
+  <h3>Waking</h3>
+  <div id="f-w"></div>
+  <div class="chips sm"><button class="chip" id="auto">Age-based value</button></div>
+ </section>
+
+ <section class="res">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <h3>Plasma and effect-site concentration</h3>
+  <div class="fig" id="fm"><svg id="cMain" role="img" aria-label="Plasma and effect-site propofol concentration over time"></svg></div>
+  <div class="key" id="key"></div>
+  <div class="zooms" id="zooms">
+   <div><h3 id="z1h">The first 15 minutes</h3><div class="fig sm" id="fz1"><svg id="cZ1" role="img" aria-label="Concentrations in the first minutes"></svg></div></div>
+   <div><h3>Around stopping</h3><div class="fig sm" id="fz2"><svg id="cZ2" role="img" aria-label="Concentrations around the end of the infusion"></svg></div></div>
+  </div>
+  <div id="warn"></div>
+  <div class="txt" id="story"></div>
+
+  <h2>Effect</h2>
+  <div class="chips sm" id="eff"><button class="chip" data-e="bis">BIS (Eleveld only)</button><button class="chip" data-e="resp">No response to voice</button></div>
+  <div class="fig ef" id="fe"><svg id="cEff" role="img" aria-label="Predicted effect over time"></svg></div>
+  <p class="note" id="effNote"></p>
+
+  <h2>Where the drug is</h2>
+  <div class="fig ef" id="fd"><svg id="cDose" role="img" aria-label="Propofol in each compartment, and eliminated, over time"></svg></div>
+  <div class="key"><span><i style="background:var(--alk)"></i>central (blood)</span><span><i style="background:var(--alk-s)"></i>fast peripheral (muscle, viscera)</span><span><i style="background:var(--fat)"></i>slow peripheral (fat)</span><span><i style="background:var(--grey)"></i>eliminated</span></div>
+  <p class="note" id="doseNote"></p>
+
+  <div id="ctxw">
+   <h2>Time to wake by length of infusion</h2>
+   <div class="fig ef" id="fc"><svg id="cCtx" role="img" aria-label="Time to the wake-up level and time for the effect-site concentration to halve, against how long the infusion ran"></svg></div>
+   <div class="key"><span><b style="border-color:var(--ink)"></b>to the wake-up level</span><span><b class="d" style="border-color:var(--alk)"></b>for Ce to halve</span></div>
+   <p class="note" id="ctxNote"></p>
+  </div>
+
+  <h2>Minute by minute</h2>
+  <p class="note">Concentrations in µg/mL. No response: Schnider's chance of no response to voice at that effect-site concentration.</p>
+  <div class="scroll"><table id="tbl"></table></div>
+
+  <h2>The three models for this patient</h2>
+  <div class="scroll"><table id="mtbl"></table></div>
+
+  <details class="about"><summary>Assumptions</summary><ul>
+   <li>Each model is three compartments, central, fast and slow peripheral, plus an effect site of negligible volume that follows the plasma with rate constant ke0: dCe/dt = ke0 × (Cp − Ce). The arterial versions are used. The equations are solved exactly (matrix exponential), not stepped.</li>
+   <li>Curves are population typical values. Individual patients vary widely: in Eleveld's data the between-patient variability was 55% for clearance and about 100% for ke0, and in its prospective validation the precision was about 30%, with the largest bias in older patients (median −27%).</li>
+   <li>A bolus with no injection time enters the blood at once, as published times to peak assume. Schnider's volunteers had their bolus over a median of 18 s; with that, the Schnider model's peak moves from 1.53 to 1.68 min, the 1.69 min the paper predicted.</li>
+   <li>An effect-site concentration belongs to its model: each ke0 was estimated with its own kinetics and end point (Eleveld: BIS; Schnider: an EEG measure; Marsh: 1.21/min chosen by Struys to put the peak 1.6 min after a bolus, or the Diprifusor's 0.26/min). The same Ce does not mean the same depth in two models.</li>
+   <li>The age-based wake-up level is Schnider's C50 for no response to voice, measured at steady state at the end of a 60-minute infusion without opioids: 2.9 − 0.022 × age µg/mL (2.35, 1.8 and 1.25 at 25, 50 and 75 years), with a slope of 4.29. At that concentration half of patients respond; 9 in 10 respond below 0.6 × C50. Opioids, other sedatives and illness lower it; stimulation raises it. It is applied here to the model's effect-site concentration.</li>
+   <li>BIS follows Eleveld: baseline 93 and Ce50 = 3.08 × e<sup>−0.00635 × (age − 35)</sup> µg/mL, with a slope of 1.89 below Ce50 and 1.47 above, as in the paper's Table 3. The equation in the paper's text swaps the two slopes, which would lower BIS by up to about 5 points at sedation concentrations; most published implementations follow the table. The monitor's own processing delay, which Eleveld modelled separately and which lengthens with age, is not drawn.</li>
+   <li>Eleveld's opioid switch stands for concomitant anaesthetic drugs (an opioid, or local anaesthetic) and is yes or no only. It lowers clearance by 10% at 35 years and 18% at 70, and the slow volume by 38% and 62%. Eleveld assumed it on for anaesthesia and off for sedation.</li>
+   <li>Schnider's clearance uses James's lean body mass, which turns down again at high weight; the page holds it at its peak (BMI 43 in men, 36 in women), as stanpumpR does. Pumps refuse the Schnider model above a BMI of 42 (men) or 35 (women). Marsh scales every volume with total weight, so in obesity real concentrations are likely higher than it shows.</li>
+   <li>Kinetics are linear and constant: cardiac output, bleeding, hepatic blood flow and drug interactions do not change them during the run. Plasma at steady state is infusion rate ÷ clearance; a constant infusion approaches it only over many hours because the slow compartment keeps filling.</li>
+  </ul></details>
+ </section>
+</div>
+
+<footer><div>
+ <p><b>Sources.</b> Eleveld model: Eleveld et al., Br J Anaesth 2018 (<a href="https://doi.org/10.1016/j.bja.2018.01.018">doi</a>), with its corrigendum (reference Q2 1.83 L/min; <a href="https://doi.org/10.1016/j.bja.2018.05.045">doi</a>); fat-free mass: Al-Sallami et al., Clin Pharmacokinet 2015 (<a href="https://doi.org/10.1007/s40262-015-0277-z">doi</a>); prospective validation: Vellinga et al., Br J Anaesth 2021 (<a href="https://doi.org/10.1016/j.bja.2020.10.027">doi</a>). Schnider model: Schnider et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199805000-00006">doi</a>) and 1999, which also gives ke0, the time to peak and the C50 for no response to voice (<a href="https://doi.org/10.1097/00000542-199906000-00003">doi</a>). Marsh model: Marsh et al., Br J Anaesth 1991, adult set (<a href="https://doi.org/10.1093/bja/67.1.41">doi</a>); ke0 1.21/min for a peak at 1.6 min, and 0.20/min for 4.5 min: Struys et al., Anesthesiology 2000 (<a href="https://doi.org/10.1097/00000542-200002000-00021">doi</a>); the Diprifusor's 0.26/min as quoted by Stonell et al., Anaesthesia 2006 (<a href="https://doi.org/10.1111/j.1365-2044.2005.04509.x">doi</a>). Marsh, Schnider and the lean-body-mass paradox: Absalom et al., Br J Anaesth 2009 (<a href="https://doi.org/10.1093/bja/aep143">doi</a>). Context-sensitive half-time: Hughes, Glass &amp; Jacobs, Anesthesiology 1992 (<a href="https://doi.org/10.1097/00000542-199203000-00003">doi</a>). Manual scheme used as a check: Roberts et al., Anaesthesia 1988 (<a href="https://doi.org/10.1111/j.1365-2044.1988.tb09061.x">doi</a>). Compared with the open implementations in stanpumpR, the R package tci and the Python Anesthesia Simulator. For education and cross-checking; not a prescription and not a TCI controller.</p>
+</div></footer>
+
+<script>
+{
+// MODEL START
+// Units: minutes, mg, litres; concentrations in µg/mL (= mg/L); infusion rates in mg/min.
+// State x = [A1, A2, A3, Ce]: drug in the central, fast and slow peripheral compartments (mg), and the effect-site concentration.
+const ffmSallami=(male,age,wt,bmi)=>male // Al-Sallami fat-free mass, as used by Eleveld
+ ?(0.88+0.12/(1+(age/13.4)**-12.7))*9270*wt/(6680+216*bmi)
+ :(1.11-0.11/(1+(age/7.1)**-1.1))*9270*wt/(8780+244*bmi);
+function lbmJames(male,wt,ht){ // James lean body mass (Schnider), held at its peak (BMI 43 men, 36 women) as stanpumpR does
+ const a=male?1.1:1.07,b=male?128:148,w=Math.min(wt,a*ht*ht/(2*b));return a*w-b*(w/ht)**2}
+// pt: {age, wt kg, ht cm, male, opioid (Eleveld: concomitant opioid), ke0m (ke0 used with Marsh)}
+function pkParams(m,pt){
+ const {age,wt,ht,male}=pt;let V1,V2,V3,CL,Q2,Q3,ke0;
+ if(m==='eleveld'){ // Eleveld et al., Br J Anaesth 2018, arterial model, Table 2 and 3 values
+  const sig=(x,e50,g)=>x**g/(x**g+e50**g),ag=x=>Math.exp(x*(age-35)),op=x=>pt.opioid?Math.exp(x*age):1;
+  const pma=age*52+40,pmaR=35*52+40,fc=w=>w/(w+33.6),q3m=pma/(pma+68.3),q3mR=pmaR/(pmaR+68.3);
+  V1=6.28*fc(wt)/fc(70);V2=25.5*wt/70*ag(-0.0156);
+  V3=273*ffmSallami(male,age,wt,wt/(ht/100)**2)/ffmSallami(true,35,70,70/1.7**2)*op(-0.0138);
+  CL=(male?1.79:2.10)*(wt/70)**0.75*sig(pma,42.3,9.06)/sig(pmaR,42.3,9.06)*op(-0.00286);
+  Q2=1.75*(V2/25.5)**0.75*(1+1.30*(1-q3m));Q3=1.11*(V3/273)**0.75*q3m/q3mR;ke0=0.146*(wt/70)**-0.25;
+ }else if(m==='schnider'){ // Schnider et al., Anesthesiology 1998 (kinetics) and 1999 (ke0)
+  const lbm=lbmJames(male,wt,ht);
+  V1=4.27;V2=18.9-0.391*(age-53);V3=238;CL=1.89+0.0456*(wt-77)-0.0681*(lbm-59)+0.0264*(ht-177);
+  Q2=1.29-0.024*(age-53);Q3=0.836;ke0=0.456;
+ }else{ // Marsh et al., Br J Anaesth 1991, adult set; ke0 1.21 (Struys 2000) or 0.26 (Diprifusor)
+  V1=0.228*wt;V2=V1*0.112/0.055;V3=V1*0.0419/0.0033;CL=0.119*V1;Q2=0.112*V1;Q3=0.0419*V1;ke0=pt.ke0m;
+ }
+ return {m,V1,V2,V3,CL,Q2,Q3,ke0,k10:CL/V1,k12:Q2/V1,k13:Q3/V1,k21:Q2/V2,k31:Q3/V3};
+}
+// Pharmacodynamics. Schnider 1999: chance of no response to voice, C50 = 2.9 − 0.022 × age µg/mL, slope 4.29.
+const c50loc=age=>2.9-0.022*age;
+const pAsleep=(ce,age)=>ce<=0?0:1/(1+(c50loc(age)/ce)**4.29);
+// Eleveld 2018: BIS = 93/(1 + (Ce/Ce50)^γ), Ce50 = 3.08·e^(−0.00635(age − 35)); γ 1.89 below Ce50, 1.47 above (Table 3).
+const ce50bis=age=>3.08*Math.exp(-0.00635*(age-35));
+const bis=(ce,age)=>{const c=ce50bis(age);return ce<=0?93:93/(1+(ce/c)**(ce<=c?1.89:1.47))};
+// Exact solution for a piecewise-constant input: x(t + τ) = E(τ)·x + F(τ)·rate, from the matrix exponential of the
+// system augmented with its input column (Taylor series with scaling and squaring).
+function expm(A){
+ const I=()=>A.map((r,i)=>r.map((v,j)=>i===j?1:0)),mul=(P,Q)=>P.map(r=>Q[0].map((v,j)=>r.reduce((s,a,k)=>s+a*Q[k][j],0)));
+ let nr=0;for(const r of A)nr=Math.max(nr,r.reduce((s,v)=>s+Math.abs(v),0));
+ const s=Math.max(0,Math.ceil(Math.log2(nr/0.25))),B=A.map(r=>r.map(v=>v/2**s));
+ let E=I(),T=I();for(let k=1;k<=14;k++){T=mul(T,B).map(r=>r.map(v=>v/k));E=E.map((r,i)=>r.map((v,j)=>v+T[i][j]))}
+ for(let i=0;i<s;i++)E=mul(E,E);return E}
+function stepEF(p,tau){
+ if(!p.cache)p.cache=new Map();const key=tau.toPrecision(12);let r=p.cache.get(key);if(r)return r;
+ const k=p.k10+p.k12+p.k13,M=[[-k,p.k21,p.k31,0,1],[p.k12,-p.k21,0,0,0],[p.k13,0,-p.k31,0,0],[p.ke0/p.V1,0,0,-p.ke0,0],[0,0,0,0,0]];
+ const X=expm(M.map(row=>row.map(v=>v*tau)));r={E:X.slice(0,4).map(row=>row.slice(0,4)),F:X.slice(0,4).map(row=>row[4])};
+ if(p.cache.size>500)p.cache.clear();p.cache.set(key,r);return r}
+function adv(p,x,tau,u){if(tau<=0)return x.slice();const {E,F}=stepEF(p,tau);return E.map((r,i)=>r[0]*x[0]+r[1]*x[1]+r[2]*x[2]+r[3]*x[3]+F[i]*u)}
+const cp=(p,x)=>x[0]/p.V1;
+// A regimen d = {bolus: mg given at once at t = 0, segs: [{a, b, r}]}: constant rates r (mg/min) from minute a to b.
+const rateAt=(d,t)=>d.segs.reduce((s,g)=>t>=g.a-1e-9&&t<g.b-1e-9?s+g.r:s,0);
+const lastInput=d=>d.segs.reduce((m,g)=>g.r>0&&Number.isFinite(g.b)?Math.max(m,g.b):m,0);
+const given=(d,t)=>d.bolus+d.segs.reduce((s,g)=>s+g.r*Math.max(0,Math.min(t,g.b)-g.a),0);
+function span(p,d,x,ta,tb){ // advance exactly from ta to tb, splitting the step where a rate changes
+ const cut=[tb];for(const g of d.segs)for(const e of [g.a,g.b])if(e>ta+1e-9&&e<tb-1e-9)cut.push(e);cut.sort((a,b)=>a-b);
+ let t=ta;for(const e of cut){x=adv(p,x,e-t,rateAt(d,t));t=e}return x}
+const stateAt=(p,d,T)=>span(p,d,[d.bolus,0,0,0],0,T);
+function curve(p,d,t0,t1,n){ // n + 1 exact samples [t, Cp, Ce, x] from t0 to t1
+ let x=stateAt(p,d,t0);const h=(t1-t0)/n,out=[[t0,cp(p,x),x[3],x]];
+ for(let i=1;i<=n;i++){x=span(p,d,x,t0+(i-1)*h,t0+i*h);out.push([t0+i*h,cp(p,x),x[3],x])}return out}
+function goldenMax(f,a,b){const g=(Math.sqrt(5)-1)/2;let c=b-g*(b-a),e=a+g*(b-a),fc=f(c),fe=f(e);
+ for(let i=0;i<50;i++){if(fc>fe){b=e;e=c;fe=fc;c=b-g*(b-a);fc=f(c)}else{a=c;c=e;fc=fe;e=a+g*(b-a);fe=f(e)}}return (a+b)/2}
+// With no more drug from state x: when Ce peaks, and when it falls below a level after that peak (minutes from x).
+function peakFrom(p,x){const h=1/60;let y=x,t=0;
+ for(let i=0;i<7200;i++){const z=adv(p,y,h,0);if(z[3]<=y[3])break;y=z;t+=h}
+ if(t===0)return {t:0,ce:x[3]};const tm=goldenMax(s=>adv(p,x,s,0)[3],Math.max(0,t-h),t+h);return {t:tm,ce:adv(p,x,tm,0)[3]}}
+function fallTo(p,x,level,cap){ // Infinity if not within cap minutes
+ const pk=peakFrom(p,x);if(pk.ce<=level)return 0;let y=adv(p,x,pk.t,0),t=pk.t;const h=1/6;
+ while(t<cap){const z=adv(p,y,h,0);if(z[3]<=level){let a=0,b=h;for(let i=0;i<40;i++){const m=(a+b)/2;if(adv(p,y,m,0)[3]>level)a=m;else b=m}return t+(a+b)/2}y=z;t+=h}
+ return Infinity}
+function cpFallTo(p,x,level,cap){ // the same for plasma, which starts to fall at once
+ if(cp(p,x)<=level)return 0;let y=x,t=0;const h=1/6;
+ while(t<cap){const z=adv(p,y,h,0);if(cp(p,z)<=level){let a=0,b=h;for(let i=0;i<40;i++){const m=(a+b)/2;if(cp(p,adv(p,y,m,0))>level)a=m;else b=m}return t+(a+b)/2}y=z;t+=h}
+ return Infinity}
+function riseTo(p,d,level,t1){ // first minute at which Ce reaches level, or null before t1
+ let x=stateAt(p,d,0),t=0;const h=1/6;
+ while(t<t1-1e-9){const z=span(p,d,x,t,t+h);if(z[3]>=level){let a=0,b=h;for(let i=0;i<40;i++){const m=(a+b)/2;if(span(p,d,x,t,t+m)[3]<level)a=m;else b=m}return t+(a+b)/2}x=z;t+=h}
+ return null}
+const tPeakBolus=p=>peakFrom(p,[1,0,0,0]).t; // after an instant bolus
+function rates(p){ // the three disposition rate constants (1/min), fastest first: roots of the characteristic cubic
+ const a=p.k10+p.k12+p.k13+p.k21+p.k31,b=p.k10*p.k21+p.k10*p.k31+p.k12*p.k31+p.k13*p.k21+p.k21*p.k31,c=p.k10*p.k21*p.k31;
+ const P=b-a*a/3,Q=-2*a**3/27+a*b/3-c,r=2*Math.sqrt(-P/3),phi=Math.acos(Math.max(-1,Math.min(1,3*Q/(2*P)*Math.sqrt(-3/P))))/3;
+ return [0,1,2].map(k=>r*Math.cos(phi-2*Math.PI*k/3)+a/3).sort((u,v)=>v-u)}
+// Context: minutes from stopping until Ce is below `level` and until it is half its highest value after stopping, had
+// the infusion d.inf been stopped after D = 0, Dmax/N, …, Dmax minutes (steps of h, linear interpolation within a step).
+function contextCurve(p,d,level,Dmax,N,cap){
+ const inf=d.inf,other=d.segs.filter(g=>g!==inf),dI={bolus:d.bolus,segs:[...other,{a:inf.a,b:Infinity,r:inf.r}]},dS={bolus:0,segs:other};
+ const out=[],g=Dmax/N,h=0.25;let x=stateAt(p,dI,inf.a),T=inf.a;
+ for(let i=0;i<=N;i++){
+  if(i>0){x=span(p,dI,x,T,T+g);T+=g}
+  const busy=lastInput(dS)>T+1e-9,step=(y,t,s)=>busy?span(p,dS,y,T+t,T+t+s):adv(p,y,s,0);
+  const res=[null,null];let y=x,t=0;
+  for(let k=0;k<1800;k++){const z=step(y,t,1/60);if(z[3]<=y[3])break;y=z;t+=1/60}
+  const lv=[level,y[3]/2];lv.forEach((L,j)=>{if(y[3]<=L)res[j]=0});
+  while(t<cap&&res.some(v=>v===null)){const z=step(y,t,h);lv.forEach((L,j)=>{if(res[j]===null&&z[3]<=L)res[j]=t+h*(y[3]-L)/(y[3]-z[3])});y=z;t+=h}
+  out.push([T-inf.a,res[0]??Infinity,res[1]??Infinity])}
+ return out}
+// MODEL END
+
+const NAMES={eleveld:'Eleveld',schnider:'Schnider',marsh:'Marsh'},MS=Object.keys(NAMES);
+const COL={eleveld:'var(--teal)',schnider:'var(--lac)',marsh:'var(--vio)'};
+const MREF={
+ eleveld:'Eleveld 2018: 30 studies, 1033 people from premature neonates to 88 years and 0.68–160 kg. Age, weight, height, sex and an opioid change the volumes and clearances; ke0 0.146/min at 70 kg, fitted to the BIS.',
+ schnider:'Schnider 1998–99: 24 volunteers aged 25–81. A fixed central volume of 4.27 L, so a bolus gives a tall plasma peak; ke0 0.456/min, from an EEG measure.',
+ marsh:"Marsh 1991: Gepts's rate constants with every volume proportional to weight (central 0.228 L/kg), no other covariates. ke0 1.21/min puts the peak 1.6 min after a bolus (Struys 2000); the Diprifusor pump used 0.26/min."};
+const LOGMAX=1000;
+const F={
+ age:{l:'Age',u:'years',min:18,max:95,s:1,d:0,g:'p'},wt:{l:'Weight',u:'kg',min:35,max:200,s:1,d:0,g:'p'},ht:{l:'Height',u:'cm',min:140,max:210,s:1,d:0,g:'p'},
+ bolus:{l:'Dose',u:'mg/kg',min:0,max:3,s:0.1,d:1,g:'b'},inj:{l:'Injected over',u:'s',min:0,max:300,s:5,d:0,g:'b'},
+ rate:{l:'Rate',u:'mg/kg/h',min:0,max:15,s:0.5,d:1,g:'i'},start:{l:'Starts at',u:'min',min:0,max:120,s:1,d:0,g:'i'},
+ dur:{l:'Runs for',u:'min',min:0,max:2880,s:1,d:0,g:'i',log:true},
+ wake:{l:'Wake-up Ce',u:'µg/mL',min:0.3,max:5,s:0.05,d:2,g:'w'},
+};
+const PRE={
+ induct:{n:'Induction, then 1 hour',m:'eleveld',op:true,male:true,v:{age:40,wt:70,ht:170,bolus:2,inj:0,rate:6,start:0,dur:60}},
+ bolus:{n:'A single bolus',m:'eleveld',op:true,male:true,v:{age:40,wt:70,ht:170,bolus:2,inj:0,rate:0,start:0,dur:60}},
+ long:{n:'Four-hour anaesthetic',m:'eleveld',op:true,male:false,v:{age:55,wt:65,ht:165,bolus:1.5,inj:20,rate:6,start:0,dur:240}},
+ icu:{n:'ICU sedation, 2 days',m:'eleveld',op:true,male:true,v:{age:60,wt:85,ht:178,bolus:0,inj:0,rate:3,start:0,dur:2880}},
+ old:{n:'Older patient',m:'eleveld',op:true,male:false,v:{age:80,wt:60,ht:160,bolus:1,inj:30,rate:4,start:0,dur:90}},
+};
+const $=id=>document.getElementById(id);
+const st={pre:'induct',m:'eleveld',op:true,ke0m:1.21,male:true,cmp:false,auto:true,eff:'bis',...PRE.induct.v,wake:2.02};
+try{const s=JSON.parse(localStorage.getItem('propofol-1')||'null');if(s&&typeof s==='object'){
+ for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
+ if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto'])if(typeof s[k]==='boolean')st[k]=s[k];
+ if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;if(s.eff==='bis'||s.eff==='resp')st.eff=s.eff;if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;}}catch(e){}
+const save=()=>{try{localStorage.setItem('propofol-1',JSON.stringify(st))}catch(e){}};
+
+function regimen(){ // mg and mg/min from the controls; the bolus is a short infusion when it has an injection time
+ const bol=st.bolus*st.wt,segs=[];let b0=0,inf=null;
+ if(bol>0){if(st.inj>0)segs.push({a:0,b:st.inj/60,r:bol/(st.inj/60)});else b0=bol}
+ if(st.rate>0&&st.dur>0){inf={a:st.start,b:st.start+st.dur,r:st.rate*st.wt/60};segs.push(inf)}
+ return {bolus:b0,segs,inf,bolMg:bol}}
+
+const toPos=(f,v)=>f.log?Math.round(LOGMAX*Math.log(v+1)/Math.log(f.max+1)):v;
+const fromPos=(f,s)=>{if(!f.log)return s;const v=Math.exp(s/LOGMAX*Math.log(f.max+1))-1,q=v<60?1:v<240?5:v<1440?15:30;return Math.min(f.max,Math.round(v/q)*q)};
+for(const g of ['p','b','i','w'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.log?0:f.min}" max="${f.log?LOGMAX:f.max}" step="${f.log?1:f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref"></div></div>`).join('');
+$('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
+function sync(k){const f=F[k];$(k+'-r').value=toPos(f,st[k]);const n=$(k+'-n');if(document.activeElement!==n)n.value=+(+st[k]).toFixed(f.d)}
+const syncAll=()=>Object.keys(F).forEach(sync);
+let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;update()})};
+const touch=k=>{if(k==='wake')st.auto=false;else st.pre='custom';sched()};
+for(const k of Object.keys(F)){const f=F[k],r=$(k+'-r'),n=$(k+'-n');
+ r.addEventListener('input',()=>{st[k]=fromPos(f,+r.value);n.value=+(+st[k]).toFixed(f.d);touch(k)});
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v)&&v>=f.min&&v<=f.max){st[k]=v;r.value=toPos(f,v);touch(k)}});
+ n.addEventListener('blur',()=>sync(k));}
+const onChip=(id,attr,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest(`[data-${attr}]`);if(b&&b.getAttribute('aria-disabled')!=='true'){fn(b.dataset[attr]);sched()}});
+onChip('presets','p',k=>{const p=PRE[k];st.pre=k;Object.assign(st,p.v);st.m=p.m;st.op=p.op;st.male=p.male;st.auto=true;syncAll()});
+onChip('models','m',v=>{st.m=v});
+onChip('opi','o',v=>{st.op=v==='1';st.pre='custom'});
+onChip('kem','k',v=>{st.ke0m=+v});
+onChip('sex','s',v=>{st.male=v==='m';st.pre='custom'});
+onChip('eff','e',v=>{st.eff=v});
+$('cmp').addEventListener('click',()=>{st.cmp=!st.cmp;sched()});
+$('auto').addEventListener('click',()=>{st.auto=true;sched()});
+
+// formatting
+const fx=(x,dp)=>{const v=Math.abs(x)<0.5*10**-dp?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(dp)},n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2);
+const num=v=>{const r=Math.round(v*100)/100;return (r<0?'−':'')+Math.abs(r)};
+function tf(m){ // minutes as words
+ if(m==null||Number.isNaN(m))return '—';if(m===Infinity)return 'over 3 days';
+ const s=Math.round(m*60);if(s<60)return s+' s';if(s<600)return Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':'');
+ const mm=Math.round(m);if(mm<60)return mm+' min';const h=Math.floor(mm/60),r=mm%60;return h+' h'+(r?' '+r+' min':'')}
+const niceUp=v=>{const q=v<=60?5:v<=180?10:v<=720?30:v<=2880?60:120;return Math.max(q,Math.ceil(v/q-1e-9)*q)};
+function niceStep(span,n,steps){const s0=span/n;return steps.find(x=>x>=s0)||steps[steps.length-1]}
+function niceMax(v){const s=niceStep(v,4,[0.1,0.2,0.25,0.5,1,2,2.5,5,10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000,50000]);return Math.max(s,Math.ceil(v/s-1e-9)*s)}
+function ticks(a,b,s){const out=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+1e-9;t+=s)out.push(+t.toFixed(10));return out}
+function tAxis(a,b,rel){ // time ticks in minutes or hours; rel: label as time after rel
+ const r=rel??0,sg=rel!=null;
+ if(b-a>240){const s=niceStep((b-a)/60,6,[1,2,3,4,6,8,12,24,48]);return {t:ticks((a-r)/60,(b-r)/60,s).map(h=>h*60+r),f:v=>(sg&&v>r+1e-9?'+':'')+num((v-r)/60),l:sg?'hours after stopping':'hours'}}
+ const s=niceStep(b-a,6,[0.5,1,2,5,10,15,20,30,60]);return {t:ticks(a-r,b-r,s).map(x=>x+r),f:v=>(sg&&v>r+1e-9?'+':'')+num(v-r),l:sg?'minutes after stopping':'minutes'}}
+
+// one line chart: lines, horizontal and vertical markers, dots, the infusion band and the bolus
+function lineChart(o){
+ const fig=$(o.fig),svg=$(o.svg),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const m={l:44,r:16,t:14,b:36},iw=W-m.l-m.r,ih=H-m.t-m.b,X=t=>m.l+iw*(t-o.x0)/(o.x1-o.x0),Y=v=>m.t+ih*(1-v/o.ymax);
+ const ax=tAxis(o.x0,o.x1,o.rel),id='k'+o.svg;
+ let s=`<defs><clipPath id="${id}"><rect x="${m.l}" y="${m.t-3}" width="${iw}" height="${ih+3}"/></clipPath></defs>`;
+ for(const b of o.ybands||[])s+=`<rect x="${m.l}" width="${iw}" y="${Y(b.b)}" height="${Y(b.a)-Y(b.b)}" fill="${b.c}"/>`;
+ for(const v of ticks(0,o.ymax,niceStep(o.ymax,4,[0.1,0.2,0.25,0.5,1,2,2.5,5,10,20,25,50,100,200,250,500,1000,2000,2500,5000])))s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${num(v)}</text>`;
+ let lastX=-1e9;for(const v of ax.t){const xx=X(v);if(xx-lastX<36)continue;lastX=xx;s+=`<text x="${xx}" y="${H-m.b+15}" text-anchor="middle" font-size="11" fill="var(--mute)">${ax.f(v)}</text>`}
+ s+=`<text x="${W-m.r}" y="${H-3}" text-anchor="end" font-size="11" fill="var(--mute)">${o.xl||ax.l}</text>`;
+ if(o.yl)s+=`<text transform="translate(11 ${m.t+ih/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--mute)">${o.yl}</text>`;
+ if(o.band&&o.band.b>o.x0&&o.band.a<o.x1){const a=X(Math.max(o.x0,o.band.a)),b=X(Math.min(o.x1,o.band.b));s+=`<rect x="${a}" y="${m.t+ih-5}" width="${Math.max(1.5,b-a)}" height="5" fill="var(--alk-s)"/>`}
+ if(o.bolus!=null&&o.bolus>=o.x0&&o.bolus<=o.x1)s+=`<path d="M${X(o.bolus)-5} ${m.t+ih} l5 -9 l5 9z" fill="var(--lac)"/>`;
+ const segs=o.lines.map(l=>l.pts.map(([t,v])=>[X(t),Y(Math.min(v,o.ymax*1.5))])),dxy=(o.dots||[]).filter(q=>Number.isFinite(q.t)&&Number.isFinite(q.v)).map(q=>[X(q.t),Y(q.v)]);
+ const clear=(x,w,ya,yb)=>!segs.some(pts=>pts.some((p,i)=>i>0&&Math.max(p[0],pts[i-1][0])>=x-6&&Math.min(p[0],pts[i-1][0])<=x+w+6&&Math.max(p[1],pts[i-1][1])>=ya&&Math.min(p[1],pts[i-1][1])<=yb))
+  &&!dxy.some(([px,py])=>px>=x-12&&px<=x+w+12&&py>=ya-10&&py<=yb+10);
+ const spot=(y0,w)=>{for(const up of [true,false])for(let x=W-m.r-w-2;x>=m.l+4;x-=8)if(clear(x,w,up?y0-17:y0+3,up?y0-2:y0+18))return [x,up?y0-5:y0+14];return [W-m.r-w-2,y0-5]};
+ for(const h of o.hls||[]){s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(h.v)}" y2="${Y(h.v)}" stroke="${h.c}" stroke-dasharray="5 4"/>`;
+  if(h.lab){const [lx,ly]=spot(Y(h.v),6.3*h.lab.length);s+=`<text x="${lx}" y="${ly}" font-size="11" fill="${h.c}">${h.lab}</text>`}}
+ for(const v of o.vls||[])if(v.t>=o.x0&&v.t<=o.x1)s+=`<line x1="${X(v.t)}" x2="${X(v.t)}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--mute)" stroke-dasharray="2 4"/>`+(v.lab?`<text x="${X(v.t)+(v.left?-4:4)}" y="${m.t+10}" text-anchor="${v.left?'end':'start'}" font-size="11" fill="var(--mute)">${v.lab}</text>`:'');
+ s+=`<g clip-path="url(#${id})">`;
+ for(const l of o.lines)if(l.pts.length)s+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}"${l.dash?` stroke-dasharray="${l.dash}"`:''} stroke-linejoin="round" points="${l.pts.map(([t,v])=>X(t).toFixed(1)+','+Y(Math.min(v,o.ymax*1.5)).toFixed(1)).join(' ')}"/>`;
+ s+='</g>';
+ for(const q of o.dots||[])if(Number.isFinite(q.t)&&Number.isFinite(q.v)&&q.t>=o.x0&&q.t<=o.x1&&q.v<=o.ymax)s+=`<circle cx="${X(q.t)}" cy="${Y(q.v)}" r="${q.open?5.5:4}" fill="${q.open?'var(--bg)':q.c}" stroke="${q.c}" stroke-width="${q.open?2.5:0}"/>`+(q.lab?`<text x="${X(q.t)+(X(q.t)>m.l+iw*0.7?-9:9)}" y="${Y(q.v)-9}" text-anchor="${X(q.t)>m.l+iw*0.7?'end':'start'}" font-size="11" fill="${q.c}">${q.lab}</text>`:'');
+ if(o.note)s+=`<text x="${m.l+8}" y="${m.t+11}" font-size="11" fill="var(--alk)">${o.note}</text>`;
+ svg.innerHTML=s}
+
+let CH=null;
+function concChart(fig,svg,x0,x1,rel,ov,oth,ymax,extra){ // plasma, effect site, wake-up level, other models
+ const {L,d}=CH,cpMax=extra.cpMax??Math.max(...ov.map(q=>q[1]));
+ lineChart({fig,svg,x0,x1,rel,ymax,yl:'µg/mL',band:d.inf?{a:d.inf.a,b:d.inf.b}:null,bolus:d.bolMg>0?0:null,
+  hls:[{v:L,c:'var(--acid)',lab:extra.hlLab?'wake-up '+n2(L):''}],
+  lines:[{pts:ov.map(q=>[q[0],q[1]]),c:'var(--alk)',w:1.8},...oth.map(o=>({pts:o.pts.map(q=>[q[0],q[2]]),c:COL[o.m],w:1.6,dash:'6 4'})),{pts:ov.map(q=>[q[0],q[2]]),c:'var(--ink)',w:2.8}],
+  note:cpMax>ymax*1.02?`plasma peaks at ${n1(cpMax)} µg/mL`:'',...extra})}
+function drawMain(){if(!CH)return;const c=CH;
+ concChart('fm','cMain',0,c.Tend,null,c.ov,c.oth.map(o=>({m:o.m,pts:o.ov})),c.ym,{hlLab:true,cpMax:Math.max(...c.ov.map(q=>q[1]),...c.ov1.map(q=>q[1])),
+  vls:c.d.inf&&c.S.T<c.Tend?[{t:c.S.T,lab:'stop',left:c.S.T>c.Tend*0.85}]:[],
+  dots:[c.S.bp?{t:c.S.bp.t,v:c.S.bp.ce,c:'var(--ink)'}:null,!c.d.inf&&c.onset!=null?{t:c.onset,v:c.L,c:'var(--acid)',open:true}:null,
+   c.ever&&Number.isFinite(c.S.wake)&&c.S.wake>0?{t:c.S.T+c.S.wake,v:c.L,c:'var(--acid)',open:true}:null].filter(Boolean)})}
+function drawZ1(){if(!CH)return;const c=CH;
+ concChart('fz1','cZ1',0,c.z1,null,c.ov1,c.oth.map(o=>({m:o.m,pts:o.ov1})),c.ym1,{
+  dots:[c.S.bp?{t:c.S.bp.t,v:c.S.bp.ce,c:'var(--ink)',lab:'peak '+tf(c.S.bp.t)}:null,c.onset!=null&&c.onset<=c.z1?{t:c.onset,v:c.L,c:'var(--acid)',open:true}:null].filter(Boolean)})}
+function drawZ2(){if(!CH||!CH.d.inf)return;const c=CH;
+ concChart('fz2','cZ2',c.z2a,c.z2b,c.S.T,c.ov2,c.oth.map(o=>({m:o.m,pts:o.ov2})),c.ym2,{
+  vls:[{t:c.S.T}],
+  dots:c.ever&&Number.isFinite(c.S.wake)&&c.S.wake>0?[{t:c.S.T+c.S.wake,v:c.L,c:'var(--acid)',open:true,lab:'+'+tf(c.S.wake)}]:[]})}
+function drawEff(){if(!CH)return;const c=CH,age=st.age;
+ if(c.eff==='bis')lineChart({fig:'fe',svg:'cEff',x0:0,x1:c.Tend,ymax:100,yl:'BIS',ybands:[{a:40,b:60,c:'var(--ok)'}],band:c.d.inf?{a:c.d.inf.a,b:c.d.inf.b}:null,
+  lines:[{pts:c.ov.map(q=>[q[0],bis(q[2],age)]),c:'var(--ink)',w:2.4}]});
+ else lineChart({fig:'fe',svg:'cEff',x0:0,x1:c.Tend,ymax:100,yl:'% no response',hls:[{v:50,c:'var(--acid)',lab:''}],band:c.d.inf?{a:c.d.inf.a,b:c.d.inf.b}:null,
+  lines:[...c.oth.map(o=>({pts:o.ov.map(q=>[q[0],100*pAsleep(q[2],age)]),c:COL[o.m],w:1.6,dash:'6 4'})),{pts:c.ov.map(q=>[q[0],100*pAsleep(q[2],age)]),c:'var(--ink)',w:2.4}]})}
+function drawDose(){
+ if(!CH)return;const fig=$('fd'),svg=$('cDose'),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const {ov,Tend,d}=CH,m={l:52,r:16,t:14,b:36},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const cum=ov.map(q=>{const x=q[3],c1=x[0],c2=c1+x[1],c3=c2+x[2];return [q[0],c1,c2,c3,Math.max(c3,given(d,q[0]))]});
+ const ymax=niceMax(Math.max(1,...cum.map(r=>r[4]))),X=t=>m.l+iw*t/Tend,Y=v=>m.t+ih*(1-v/ymax),ax=tAxis(0,Tend);
+ const layer=(k,c)=>`<polygon fill="${c}" points="${cum.map(r=>X(r[0]).toFixed(1)+','+Y(r[k]).toFixed(1)).join(' ')} ${cum.slice().reverse().map(r=>X(r[0]).toFixed(1)+','+Y(k>1?r[k-1]:0).toFixed(1)).join(' ')}"/>`;
+ let s=layer(1,'var(--alk)')+layer(2,'var(--alk-s)')+layer(3,'var(--fat)')+layer(4,'var(--grey)');
+ for(const v of ticks(0,ymax,niceStep(ymax,4,[1,2,5,10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000,20000])))s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-opacity=".7"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${num(v)}</text>`;
+ let lastX=-1e9;for(const v of ax.t){const xx=X(v);if(xx-lastX<36)continue;lastX=xx;s+=`<text x="${xx}" y="${H-m.b+15}" text-anchor="middle" font-size="11" fill="var(--mute)">${ax.f(v)}</text>`}
+ s+=`<text x="${W-m.r}" y="${H-3}" text-anchor="end" font-size="11" fill="var(--mute)">${ax.l}</text><text transform="translate(11 ${m.t+ih/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--mute)">mg</text>`;
+ if(d.inf&&CH.S.T<Tend)s+=`<line x1="${X(CH.S.T)}" x2="${X(CH.S.T)}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--ink)" stroke-dasharray="2 4"/>`;
+ svg.innerHTML=s}
+function drawCtx(){if(!CH||!CH.cc)return;const c=CH,fin=c.cc.flatMap(r=>[r[1],r[2]]).concat([c.S.wake,c.S.half]).filter(Number.isFinite);
+ lineChart({fig:'fc',svg:'cCtx',x0:0,x1:c.Dmax,ymax:Math.min(1440,niceMax(Math.max(5,...fin)*1.1)),yl:'minutes',xl:c.Dmax>240?'infusion length, hours':'infusion length, minutes',
+  vls:[{t:st.dur,lab:'this infusion',left:st.dur>c.Dmax*0.6}],
+  lines:[{pts:c.cc.map(r=>[r[0],r[2]]),c:'var(--alk)',w:2,dash:'6 4'},{pts:c.cc.map(r=>[r[0],r[1]]),c:'var(--ink)',w:2.6}],
+  dots:[{t:st.dur,v:c.S.wake,c:'var(--ink)'},{t:st.dur,v:c.S.half,c:'var(--alk)'}]})}
+const drawAll=()=>{drawMain();drawZ1();drawZ2();drawEff();drawDose();drawCtx()};
+new ResizeObserver(drawAll).observe($('fm'));
+
+function bolusPeak(p,d){ // first local maximum of Ce in the first 20 minutes, to the second
+ const c=curve(p,d,0,20,1200);for(let i=1;i<c.length-1;i++)if(c[i][2]>c[i-1][2]&&c[i][2]>=c[i+1][2])return {t:c[i][0],ce:c[i][2]};return null}
+function summary(p,d,L){
+ const T=lastInput(d),xs=stateAt(p,d,T),pk=peakFrom(p,xs),cap=4320;
+ return {T,xs,pk,ceStop:xs[3],cpStop:cp(p,xs),wake:fallTo(p,xs,L,cap),half:fallTo(p,xs,pk.ce/2,cap),f80:fallTo(p,xs,pk.ce*0.2,cap),
+  cpHalf:cpFallTo(p,xs,cp(p,xs)/2,cap),bp:d.bolMg>0?bolusPeak(p,d):null}}
+const interp=(cc,D)=>{for(let i=1;i<cc.length;i++)if(cc[i][0]>=D){const [a,b]=[cc[i-1],cc[i]];return a[2]+(b[2]-a[2])*(D-a[0])/(b[0]-a[0])}return cc[cc.length-1][2]};
+
+function update(){
+ if(st.auto)st.wake=Math.round(c50loc(st.age)*100)/100;
+ save();sync('wake');
+ const press=(id,attr,val)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset[attr]===val))};
+ press('presets','p',st.pre);press('models','m',st.m);press('opi','o',st.op?'1':'0');press('kem','k',String(st.ke0m));press('sex','s',st.male?'m':'f');
+ $('opi').hidden=st.m!=='eleveld';$('kem').hidden=st.m!=='marsh';$('mRef').textContent=MREF[st.m];
+ $('cmp').setAttribute('aria-pressed',String(st.cmp));$('auto').setAttribute('aria-pressed',String(st.auto));
+ const eff=st.m==='eleveld'?st.eff:'resp';$('eff').querySelector('[data-e=bis]').setAttribute('aria-disabled',String(st.m!=='eleveld'));press('eff','e',eff);
+
+ const pt={age:st.age,wt:st.wt,ht:st.ht,male:st.male,opioid:st.op,ke0m:st.ke0m},d=regimen(),L=st.wake;
+ const P={};for(const m of MS)P[m]=pkParams(m,pt);const p=P[st.m],any=d.bolMg>0||!!d.inf;
+ const S={};for(const m of MS)S[m]=summary(P[m],d,L);const s=S[st.m];
+ const onset=any?riseTo(p,d,L,s.T+s.pk.t+1e-6):null,ever=onset!=null;
+ const fin=v=>Number.isFinite(v)?v:0;
+ const Tend=niceUp(s.T+Math.min(1440,Math.max(30,1.4*Math.max(fin(s.wake),fin(s.half),s.pk.t+5))));
+ const z1=d.inf&&d.inf.a>10?Math.min(60,d.inf.a+10):15;
+ const z2a=Math.max(0,s.T-5),z2b=s.T+niceUp(Math.min(720,Math.max(10,1.3*Math.max(fin(s.wake),fin(s.half)))));
+ const others=st.cmp?MS.filter(m=>m!==st.m):[];
+ const ov=curve(p,d,0,Tend,600),ov1=curve(p,d,0,z1,450),ov2=d.inf?curve(p,d,z2a,z2b,450):[];
+ const oth=others.map(m=>({m,ov:curve(P[m],d,0,Tend,600),ov1:curve(P[m],d,0,z1,450),ov2:d.inf?curve(P[m],d,z2a,z2b,450):[]}));
+ const ceMax=(arr,k)=>Math.max(0,...arr.map(q=>q[2]),...oth.map(o=>Math.max(0,...o[k].map(q=>q[2]))));
+ const ym=niceMax(Math.max(ceMax(ov,'ov'),L,0.5)*1.2),ym1=niceMax(Math.max(ceMax(ov1,'ov1'),L,0.5)*1.2),ym2=d.inf?niceMax(Math.max(ceMax(ov2,'ov2'),L,0.5)*1.2):1;
+ let cc=null,Dmax=0;if(d.inf){Dmax=Math.min(4320,niceUp(Math.max(240,1.5*st.dur)));cc=contextCurve(p,d,L,Dmax,36,1440)}
+ CH={d,L,S:s,Tend,ov,ov1,ov2,oth,ym,ym1,ym2,z1,z2a,z2b,onset,ever,eff,cc,Dmax};
+
+ // refs under the controls
+ const bmi=st.wt/(st.ht/100)**2,ffm=ffmSallami(st.male,st.age,st.wt,bmi),lbm=lbmJames(st.male,st.wt,st.ht);
+ $('wt-ref').textContent=`BMI ${n1(bmi)}. Fat-free mass ${n0(ffm)} kg (Al-Sallami, Eleveld); lean body mass ${n0(lbm)} kg (James, Schnider).`;
+ $('bolus-ref').textContent=d.bolMg>0?`${n0(d.bolMg)} mg, ${n1(d.bolMg/10)} mL of 1% (10 mg/mL) propofol.`:'No bolus.';
+ $('inj-ref').textContent=st.inj?`${n0(st.inj)} s: a ${n0(d.bolMg/st.inj*60)} mg/min push.`:'0 = all at once, as published times to peak assume.';
+ $('rate-ref').textContent=st.rate?`${n0(st.rate*1000/60)} µg/kg/min, ${n0(st.rate*st.wt)} mg/h: ${n1(st.rate*st.wt/10)} mL/h of 1% propofol.`:'No infusion.';
+ $('start-ref').textContent='Minutes after the bolus.';
+ $('dur-ref').textContent=d.inf?`${tf(st.dur)}, stopping at minute ${n0(d.inf.b)}. Total given ${n0(given(d,Infinity))} mg (${n0(given(d,Infinity)/10)} mL of 1%).`:'0 = no infusion.';
+ $('wake-ref').textContent=(st.auto?`Schnider's C50 for no response to voice at ${n0(st.age)} years${st.age<25||st.age>81?' (extrapolated: the volunteers were 25–81)':''}: at this effect-site concentration half of patients respond; at ${n2(0.6*L)}, nine in ten do.`:`Set by hand; the age-based value is ${n2(c50loc(st.age))} µg/mL.`)+' Opioids and other sedatives lower it.';
+
+ // strip and verdict
+ const after=d.inf?'after stopping':'after the bolus',off=d.inf?0:s.T; // a bolus alone is timed from the start of the injection
+ const cell=(v,l,hi)=>`<div><b${hi?' class="hi"':''}>${v}</b><span>${l}</span></div>`;
+ const wv=!ever?'—':s.wake===Infinity?'> 3 days':s.wake===0?'at once':tf(off+s.wake);
+ const strip=cell(s.bp?tf(s.bp.t):'—',s.bp?`to the bolus peak, ${n2(s.bp.ce)} µg/mL`:d.bolMg>0?'no separate bolus peak':'no bolus')
+  +cell(wv,ever?`to below ${n2(L)} µg/mL, ${after}`:`Ce never reaches ${n2(L)} µg/mL`)
+  +cell(any?tf(off+s.half):'—',`for Ce to halve, ${after}`)
+  +(d.inf?cell(n2(s.ceStop),'µg/mL Ce when the pump stops'):cell(ever?tf(onset):'—','to reach the wake-up level'))
+  +cell(any?tf(off+s.f80):'—',`for Ce to fall 80%, ${after}`);
+ $('strip').innerHTML=strip;$('mstrip').innerHTML=`<div class="strip">${strip}</div>`;
+ const vd=$('verdict');let vh,vs,bad=false;
+ const maxCe=Math.max(...ov.map(q=>q[2]),s.pk.ce);
+ if(!any){vh='No propofol given';vs='Set a bolus dose, or an infusion rate and how long it runs.'}
+ else if(!ever){vh=`Ce never reaches the wake-up level of ${n2(L)} µg/mL`;vs=`The highest Ce is ${n2(maxCe)} µg/mL: on Schnider's curve ${n0(100*pAsleep(maxCe,st.age))}% of patients would not respond to voice at that level.`}
+ else if(d.inf){bad=s.wake===Infinity;
+  vh=s.wake===0?'Ce is already below the wake-up level when the pump stops':bad?'Ce stays above the wake-up level for more than 3 days after stopping':`Below the wake-up level ${tf(s.wake)} after the pump stops`;
+  vs=`Ce is ${n2(s.ceStop)} µg/mL when the infusion stops at ${tf(s.T)}${s.pk.t*60>=1.5?`, keeps rising for ${n0(s.pk.t*60)} s`:''} and halves ${tf(s.half)} after stopping. Plasma halves in ${tf(s.cpHalf)}.`}
+ else{vh=`Above the wake-up level from ${tf(onset)} to ${tf(s.T+s.wake)} after the bolus`;vs=`Ce peaks at ${n2(s.pk.ce)} µg/mL ${tf(s.T+s.pk.t)} after the start of the injection; on average, patients stop responding to voice as it passes ${n2(L)} µg/mL and respond again as it falls back.`}
+ vd.className='verdict'+(bad?' a':'');vd.innerHTML=`${vh}<small>${vs}</small>`;
+
+ // keys, panels and notes
+ $('key').innerHTML=`<span><b style="border-color:var(--ink)"></b>effect site, Ce (${NAMES[st.m]})</span><span><b class="t" style="border-color:var(--alk)"></b>plasma, Cp</span><span><b class="d" style="border-color:var(--acid)"></b>wake-up level</span>`
+  +others.map(m=>`<span><b class="d" style="border-color:${COL[m]}"></b>Ce, ${NAMES[m]}${m==='marsh'?` (ke0 ${st.ke0m})`:''}</span>`).join('')
+  +(d.inf?'<span><i style="background:var(--alk-s)"></i>infusion running</span>':'')+(d.bolMg>0?'<span><i style="background:var(--lac)"></i>bolus</span>':'');
+ $('z1h').textContent=`The first ${z1} minutes`;$('zooms').hidden=!d.inf;
+ $('effNote').textContent=eff==='bis'?`Eleveld's BIS model at ${n0(st.age)} years: baseline 93, Ce50 ${n2(ce50bis(st.age))} µg/mL (BIS 46.5 there). Green: BIS 40–60. The monitor adds its own delay of 20 s or more, not drawn.`
+  :`Schnider's chance of no response to voice for the effect-site concentration: C50 ${n2(c50loc(st.age))} µg/mL at ${n0(st.age)} years, slope 4.29.${st.m!=='eleveld'?' BIS is shown only with the Eleveld model: its BIS model needs its own effect site.':''}`;
+ {const tR=d.inf?s.T:ever&&Number.isFinite(s.wake)&&s.wake>0?s.T+s.wake:s.T+s.pk.t,x=stateAt(p,d,tR),g=given(d,tR),body=x[0]+x[1]+x[2];
+  $('doseNote').textContent=!any?'':d.inf?`When the pump stops, ${n0(body)} of the ${n0(g)} mg given is still in the body, ${n0(x[2])} mg of it in the slow compartment, from which it returns to the blood once plasma falls.`
+   :`When Ce has fallen back to the wake-up level, ${n0(100*body/g)}% of the bolus is still in the body: a single bolus wears off by redistribution, not elimination.`;}
+ $('ctxw').hidden=!d.inf;
+ if(cc){const h30=interp(cc,30),hm=cc[cc.length-1][2];$('ctxNote').textContent=`Each point is the same ${d.bolMg>0?'bolus and ':''}rate stopped after that length of infusion, timed from stopping${d.bolMg>0?'; at the far left the bolus still dominates':''}. Stopped after 30 minutes, Ce would halve in ${tf(h30)}; after ${tf(Dmax)}, in ${tf(hm)}. Hughes and colleagues called the plasma version of this the context-sensitive half-time.`}
+
+ // warnings
+ const w=[];
+ if(st.m==='schnider'&&bmi>(st.male?42:35))w.push(`A BMI of ${n0(bmi)} is past the limit at which pumps refuse the Schnider model (42 in men, 35 in women): James's lean body mass formula turns down at high weight. The page holds it at its peak.`);
+ if(st.m==='schnider'&&(st.age<25||st.age>81))w.push("Schnider's volunteers were 25 to 81 years old; this is an extrapolation.");
+ if(st.m==='marsh'&&bmi>35)w.push('Marsh scales every volume with total body weight; in obesity real concentrations are likely higher than shown.');
+ if(st.m==='marsh'&&st.ke0m===0.26)w.push("With ke0 0.26/min the effect site peaks about 4 minutes after a bolus, later than the EEG does (1.6 minutes in Schnider's volunteers). Struys and colleagues found that, with Marsh's kinetics, a ke0 of 1.21/min predicted the BIS better than a slower one.");
+ if(st.m==='eleveld'&&st.age>=70)w.push("In Eleveld's prospective validation the model was least accurate in older patients (median bias −27%).");
+ $('warn').innerHTML=w.map(t=>`<p class="warn">${t}</p>`).join('');
+
+ // story
+ const out=[];
+ if(d.bolMg>0){const cpMax=Math.max(...ov1.map(q=>q[1]));
+  out.push(`The ${n0(d.bolMg)} mg bolus${st.inj?`, pushed over ${n0(st.inj)} s,`:''} mixes into a central volume of ${n1(p.V1)} L, so plasma peaks at ${n1(cpMax)} µg/mL${st.inj?'':' at once'}. The effect site lags behind: with ke0 ${fx(p.ke0,3)}/min (half-time ${tf(Math.LN2/p.ke0)}) Ce ${s.bp?`peaks at <b>${n2(s.bp.ce)} µg/mL after ${tf(s.bp.t)}</b>`:'climbs without a separate peak, carried on by the infusion'}. ${onset!=null?`It passes the wake-up level of ${n2(L)} µg/mL at ${tf(onset)}, when half of patients would have stopped responding to voice.`:`It never reaches the wake-up level of ${n2(L)} µg/mL.`}`)}
+ else if(d.inf)out.push(`Without a bolus the infusion fills the effect site slowly: ${onset!=null?`Ce reaches the wake-up level of ${n2(L)} µg/mL only after <b>${tf(onset)}</b>`:`Ce never reaches the wake-up level of ${n2(L)} µg/mL`}.`);
+ if(d.inf){const ce=t=>stateAt(p,d,t)[3],css=d.inf.r/p.CL;
+  out.push(`The infusion of ${n1(st.rate)} mg/kg/h (${n0(st.rate*st.wt)} mg/h${st.start?`, from minute ${n0(st.start)}`:''}) runs for ${tf(st.dur)}. Ce is ${n2(ce(d.inf.a+Math.min(10,st.dur)))} µg/mL ${tf(Math.min(10,st.dur))} in${st.dur>=60?`, ${n2(ce(d.inf.a+30))} after 30 minutes`:''} and <b>${n2(s.ceStop)} µg/mL when the pump stops</b>. A constant infusion never quite levels off: drug keeps moving into the slow compartment (${n0(p.V3)} L), so plasma creeps towards a steady state of ${n2(css)} µg/mL (rate ÷ clearance of ${n2(p.CL)} L/min) over many hours.`);
+  out.push(`When the pump stops, plasma falls at once and halves in ${tf(s.cpHalf)}. The effect site starts down only once plasma has dropped below it, ${s.pk.t*60>=1.5?`so Ce keeps rising for ${n0(s.pk.t*60)} s, to ${n2(s.pk.ce)} µg/mL, before it falls`:'which here happens within a second'}. ${ever&&s.wake>0?`It is below the wake-up level of ${n2(L)} µg/mL after <b>${tf(s.wake)}</b>, `:''}at half its value after ${tf(s.half)} and at a fifth after ${tf(s.f80)}.`);
+  if(cc)out.push(`The fall is context-sensitive: the longer the infusion, the more drug waits in the slow compartment to flow back and hold plasma up. Stopped after 30 minutes, Ce would halve in ${tf(interp(cc,30))}; after ${tf(Dmax)}, in ${tf(cc[cc.length-1][2])} (chart below).`)}
+ else if(d.bolMg>0&&ever)out.push(`From its peak, Ce falls as drug spreads out of the blood into muscle and fat: below the wake-up level after <b>${tf(s.T+s.wake)}</b> and to half its peak after ${tf(s.T+s.half)}.`);
+ if(st.cmp&&any)out.push(`The models disagree. With the same doses, Ce ${d.inf?'falls below the wake-up level':'is back below the wake-up level'} after ${MS.map(m=>`${tf((d.inf?0:S[m].T)+S[m].wake)} (${NAMES[m]})`).join(', ')}, and the bolus peak comes at ${MS.map(m=>S[m].bp?tf(S[m].bp.t):'—').join(', ')}.`);
+ if(st.m==='eleveld'&&d.inf)out.push(`Eleveld's BIS model puts BIS at ${n0(bis(s.ceStop,st.age))} when the pump stops (Ce50 for BIS at ${n0(st.age)} years: ${n2(ce50bis(st.age))} µg/mL).`);
+ $('story').innerHTML=out.map(t=>`<p>${t}</p>`).join('');
+
+ // minute by minute
+ const pre=[0,0.5,1,2,3,5,10,15,20,30,45,60,90,120,180,240,360,480,720,960,1200,1440,1680,1920,2160,2400,2640].filter(t=>t<s.T-1e-9);
+ const post=[0,1,2,5,10,15,20,30,45,60,90,120,180,240,360,480,720,1440].map(x=>s.T+x).filter(t=>t<=Tend+1e-9);
+ const times=[...new Set([...pre,...post].map(t=>+t.toFixed(6)))].sort((a,b)=>a-b);
+ const tl=t=>t<1?(t?n0(t*60)+' s':'0'):t<60?num(t)+' min':Math.floor(t/60)+' h'+(t%60?' '+n0(t%60)+' min':'');
+ $('tbl').innerHTML=`<thead><tr><th>Time</th><th>Plasma</th><th>Effect site</th><th>No response</th>${st.m==='eleveld'?'<th>BIS</th>':''}<th>Given, mg</th></tr></thead><tbody>`+times.map(t=>{const x=stateAt(p,d,t),c=x[3];
+  const lab=t===0?(d.bolus>0?'0, after bolus':'0'):d.inf&&Math.abs(t-s.T)<1e-6?tl(t)+', stop':d.inf&&t>s.T?`stop + ${tf(t-s.T)}`:tl(t);
+  return `<tr${d.inf&&Math.abs(t-s.T)<1e-6?' class="stop"':''}><td>${lab}</td><td>${n2(cp(p,x))}</td><td>${n2(c)}</td><td>${n0(100*pAsleep(c,st.age))}%</td>${st.m==='eleveld'?`<td>${n0(bis(c,st.age))}</td>`:''}<td>${n0(given(d,t))}</td></tr>`}).join('')+'</tbody>';
+
+ // the three models
+ const R=(lab,f)=>`<tr><td>${lab}</td>${MS.map(m=>`<td${m===st.m?' class="sel"':''}>${f(m)}</td>`).join('')}</tr>`;
+ const tc=m=>m<10?n1(m)+' min':m<120?n0(m)+' min':n1(m/60)+' h'; // compact
+ const wk=m=>{const v=S[m];return !any?'—':v.wake===Infinity?'> 3 days':tf((d.inf?0:v.T)+v.wake)};
+ $('mtbl').innerHTML=`<thead><tr><th></th>${MS.map(m=>`<th${m===st.m?' class="sel"':''}>${NAMES[m]}${m==='marsh'?`, ke0 ${st.ke0m}`:m==='eleveld'?(st.op?', opioid':', alone'):''}</th>`).join('')}</tr></thead><tbody>`
+  +R('Central volume V1, L',m=>n2(P[m].V1))+R('Fast peripheral volume V2, L',m=>n1(P[m].V2))+R('Slow peripheral volume V3, L',m=>n0(P[m].V3))
+  +R('Clearance, L/min',m=>n2(P[m].CL))+R('Intercompartmental clearances Q2 and Q3, L/min',m=>n2(P[m].Q2)+', '+n2(P[m].Q3))
+  +R('ke0, per min',m=>fx(P[m].ke0,3))+R('Effect-site half-time, ln 2 ÷ ke0',m=>tf(Math.LN2/P[m].ke0))
+  +R('Peak after an instant bolus',m=>tf(tPeakBolus(P[m])))+R('Half-lives: fast, slow, terminal',m=>rates(P[m]).map(r=>tc(Math.LN2/r)).join(', '))
+  +(d.inf?R('Plasma steady state at this rate, µg/mL',m=>n2(d.inf.r/P[m].CL)):'')
+  +(d.bolMg>0?R('Bolus peak in this regimen, µg/mL',m=>S[m].bp?`${n2(S[m].bp.ce)} at ${tf(S[m].bp.t)}`:'—'):'')
+  +(d.inf?R('Ce when the pump stops, µg/mL',m=>n2(S[m].ceStop)):'')
+  +R(`Below ${n2(L)} µg/mL, ${after}`,wk)+R(`Ce halves, ${after}`,m=>any?tf((d.inf?0:S[m].T)+S[m].half):'—')+'</tbody>';
+ drawAll();
+}
+syncAll();update();
+}
+</script>
+</body>
+</html>

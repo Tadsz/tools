@@ -15,6 +15,7 @@ Single-file interactive pages for intensive care teaching and practice, served w
 | [Pressure–volume loops, live](https://tadsz.github.io/tools/pv-loop/) | `pv-loop/` |
 | [Intracranial pressure and volume, live](https://tadsz.github.io/tools/icp/) | `icp/` |
 | [CRRT dose and kinetic eGFR, live](https://tadsz.github.io/tools/kidney/) | `kidney/` |
+| [Propofol bolus and infusion, live](https://tadsz.github.io/tools/propofol/) | `propofol/` |
 | [Evidence and statistics, live](https://tadsz.github.io/tools/stats/) | `stats/` |
 
 ## Adding a page
@@ -84,6 +85,21 @@ Marmarou's mono-exponential pressure–volume curve (J Neurosurg 1978, <https://
 ## kidney
 
 CRRT effluent dose corrected for predilution and downtime, filtration fraction and drug clearance (unbound fraction × effective effluent), with definitions from Neri et al. (Crit Care 2016, <https://doi.org/10.1186/s13054-016-1489-9>); kinetic eGFR after Chen (J Am Soc Nephrol 2013, <https://doi.org/10.1681/ASN.2012070653>) with a CKD-EPI 2021 baseline (Inker et al., N Engl J Med 2021, <https://doi.org/10.1056/NEJMoa2102953>). For education and cross-checking, not a prescription.
+
+## propofol
+
+A bolus at minute 0, then an infusion that starts, runs and stops when you say, through a three-compartment model with an effect site, solved exactly with the matrix exponential. Three models: Eleveld (Br J Anaesth 2018, <https://doi.org/10.1016/j.bja.2018.01.018>, with its corrigendum, <https://doi.org/10.1016/j.bja.2018.05.045>), with or without an opioid; Schnider (Anesthesiology 1998, <https://doi.org/10.1097/00000542-199805000-00006>, and 1999, <https://doi.org/10.1097/00000542-199906000-00003>); and Marsh (Br J Anaesth 1991, <https://doi.org/10.1093/bja/67.1.41>) with ke0 1.21/min (Struys et al., Anesthesiology 2000, <https://doi.org/10.1097/00000542-200002000-00021>) or the Diprifusor's 0.26/min. The page reports when the effect-site concentration peaks after the bolus, how long it keeps rising after the pump stops, and when it falls below a wake-up level (by default Schnider's age-adjusted C50 for no response to voice, 2.9 − 0.022 × age µg/mL), to half and to a fifth; how the time to wake grows with the length of the infusion (the effect-site version of Hughes's context-sensitive half-time, Anesthesiology 1992, <https://doi.org/10.1097/00000542-199203000-00003>); where the drug is; and, with Eleveld, the BIS (slopes as in its Table 3: 1.89 below Ce50, 1.47 above; its text equation swaps them).
+
+Checked:
+
+- Eleveld's reference patient (a man of 35 years, 70 kg, 170 cm, no opioid) gives V1 6.28, V2 25.5, V3 273 L and CL 1.79 L/min as in Table 2, and Q2 1.83 L/min as in the corrigendum; with an opioid, V3 168 L and CL 1.62 L/min, as stanpumpR computes. After a bolus, Ce peaks at 2.91 min (stanpumpR: about 2.9).
+- Marsh peaks 1.61 min after a bolus with ke0 1.21/min and 4.50 min with 0.20/min, the 1.6 and 4.5 min of Struys et al.; with 0.26/min at 3.92 min (quoted as about 4 by Liu et al., Eur J Anaesthesiol 2006, <https://doi.org/10.1017/S0265021506000196>).
+- The Schnider model at its reference covariates peaks 1.53 min after an instant bolus and 1.68 min after an 18 s injection, the median injection time in the study's volunteers; the paper predicted 1.69 min.
+- Roberts's manual 10-8-6 scheme (Anaesthesia 1988, <https://doi.org/10.1111/j.1365-2044.1988.tb09061.x>), designed for a blood concentration of 3 µg/mL, gives 2.6–3.7 µg/mL on Marsh over the first 2 hours (measured: 3.67).
+- For stanpumpR's comparison patient (40-year-old man, 70 kg, 170 cm, 2 mg/kg then 100 µg/kg/min), plasma reaches 22.3 and 32.8 µg/mL after the bolus and Ce is 3.0 and 2.8 µg/mL at 30 minutes on Eleveld and Schnider, as stanpumpR reports.
+- The exact solution matches a Runge–Kutta integration to 2 × 10⁻¹³.
+
+For education; real patients vary widely around these population curves, and the page is not a TCI controller.
 
 ## stats
 
