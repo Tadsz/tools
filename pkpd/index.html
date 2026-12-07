@@ -137,6 +137,8 @@ footer a{color:inherit}
   <h3>Drugs</h3>
   <div class="chips sm" id="addDrug"></div>
   <div id="drugs"></div>
+  <div class="chips sm"><button class="chip" id="band">Show how much patients differ</button></div>
+  <div class="ref" id="bandRef"></div>
   <h3>Patient</h3>
   <div class="chips sm" id="sex"><button class="chip" data-s="m">Man</button><button class="chip" data-s="f">Woman</button></div>
   <div id="f-p"></div>
@@ -208,6 +210,7 @@ footer a{color:inherit}
    <li>BIS follows Eleveld: baseline 93 and Ce50 = 3.08 × e<sup>−0.00635 × (age − 35)</sup> µg/mL, with a slope of 1.89 below Ce50 and 1.47 above, as in the paper's Table 3. The equation in the paper's text swaps the two slopes, which would lower BIS by up to about 5 points at sedation concentrations; most published implementations follow the table. The monitor's own processing delay, which Eleveld modelled separately and which lengthens with age, is not drawn. The opioid is left out of the BIS curve: in Bouillon's BIS surface remifentanil is weak and additive (Ce50 19.3 ng/mL, interaction term 0), so at the concentrations used here it moves BIS by a point or two.</li>
    <li>Eleveld's opioid switch stands for concomitant anaesthetic drugs (an opioid, or local anaesthetic) and is yes or no only; it changes the propofol kinetics, not the interaction. It lowers clearance by 10% at 35 years and 18% at 70, and the slow volume by 38% and 62%. Eleveld assumed it on for anaesthesia and off for sedation.</li>
    <li>Schnider's clearance uses James's lean body mass, which turns down again at high weight; the page holds it at its peak (BMI 43 in men, 36 in women), as stanpumpR does. Pumps refuse the Schnider model above a BMI of 42 (men) or 35 (women). Marsh scales every volume with total weight, so in obesity real concentrations are likely higher than it shows.</li>
+   <li><b>How much patients differ.</b> Every curve here is a population typical value, and the papers behind them also report how widely their own subjects scattered. <b>Show how much patients differ</b> draws forty virtual patients from exactly those numbers — the variance of each parameter's random effect, on the log scale — and shades the band holding eight of ten of them. For propofol that variability is large: Eleveld's coefficients of variation are 92% on the central volume, 55% on clearance and 101% on ke0, which is why the band is wider than most people expect and why the time to wake spans a factor of three rather than a few minutes. The band is drawn from a fixed seed, so the same case always draws the same forty patients and the shape does not shimmer as you change something else. A drug appears only if its own paper published the numbers: propofol, remimazolam, morphine, ketamine and esketamine do, midazolam and dexmedetomidine do not, and for those the page says so rather than inventing a spread. Only the parameters the page can vary are sampled — the volumes, the clearances and, where published, ke0 — so variability sitting on anything else, such as morphine's metabolite volumes, is not in the band. This is between-patient scatter within each model, which is a different thing from whether the model is right: for that, Eleveld's own prospective validation found a precision near 30% and a median bias of −27% in the elderly.</li>
    <li><b>Several drugs at once.</b> Every drug you add is solved on its own published model, and the kinetics are kept independent: nothing here lets one drug change another's volumes or clearances. That is an assumption, not a finding — propofol does raise midazolam concentrations somewhat by slowing its metabolism, and the page does not model it. What the drugs are allowed to do to each other is act on the same endpoint, and only where a model for the pair exists. Opioids running together are added on the concentration that halves the MAC of isoflurane and treated as one remifentanil equivalent, which assumes they are additive with each other; that is what the MAC-reduction literature supports, but it is an assumption rather than a fitted surface. Two sedatives together are <i>not</i> added: propofol and the benzodiazepines are genuinely synergistic, and no response surface for those pairs is among the models this page carries, so each effect curve belongs to one drug alone and the real depth would be greater than any of them shows. The page says so on screen whenever two sedatives are running. One drug at a time is the one being followed — it owns the summary strip, the main chart, the waking times and the effect panels — and the others are drawn beside it in their own units.</li>
    <li><b>Target-controlled infusion.</b> The pump is simulated rather than approximated. Aiming at the plasma, the rate that puts the concentration exactly on target at the end of each control step is solved from the same matrices the rest of the page uses, which is the scheme STANPUMP implements. Aiming at the effect site follows Shafer and Gregg: run as fast as the pump allows while the peak the effect site would reach if everything stopped now is still under the target, then hold the plasma there — which is why the plasma overshoots far above the target during induction and the effect site does not. The control step is 10 s for the first 20 minutes, then 1 minute, then 5, because a two-day run would otherwise compile to tens of thousands of segments for no gain in accuracy. The result is an ordinary list of infusion steps, so every chart and offset time downstream is blind to whether a person or a pump chose the rates. This is the arithmetic a pump does, not a pump: nothing here drives a device, and no pump's own rounding, priming or rate limits are modelled.</li>
    <li><b>Midazolam.</b> Kinetics from Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples, a plain three-compartment model with no covariates (V1 32.2, V2 53, V3 245 L; clearances 0.43, 0.56, 0.39 L/min), giving a terminal half-life of about 15 hours. No ke0 was published with it, and Somma's companion pharmacodynamic paper works on the plasma concentration and a term for the anaesthetic still wearing off, so the page draws plasma only and does not invent an effect site. Somma's abstract gives the concentration at which half of patients reach each Ramsay score (5.7, 71, 171, 260 and 659 ng/mL for 2 to 6) but not the slope, so those are drawn as thresholds and no probability is claimed. α-hydroxymidazolam, which accumulates in renal failure, was clinically insignificant in that population and is not modelled.</li>
@@ -357,11 +360,13 @@ const hypParams=(h,pt)=>h==='midaz'?midazParams(pt):h==='remimaz'?remimazParams(
 // loss, so nothing here is fitted: these are multipliers the reader sets, to see how far a curve moves
 // when a volume or a clearance moves. The morphine metabolites are the exception, where eGFR and albumin
 // are Franken's own fitted covariates; those are applied in morphineParams, not here.
-const NOMODS={v1:1,v2:1,v3:1,cl:1,q:1};
+const NOMODS={v1:1,v2:1,v3:1,cl:1,q:1,q2:1,q3:1,ke0:1};
+const mq2=m=>m.q2??m.q??1,mq3=m=>m.q3??m.q??1,mke=m=>m.ke0??1;
 function scaleMods(p,m){
- if(!m||(m.v1===1&&m.v2===1&&m.v3===1&&m.cl===1&&m.q===1))return p;
- return p.V3?mam3(p.V1*m.v1,p.V2*m.v2,p.V3*m.v3,p.CL*m.cl,p.Q2*m.q,p.Q3*m.q,p.ke0)
-            :mam2(p.V1*m.v1,p.V2*m.v2,p.CL*m.cl,p.Q*m.q)}
+ if(!m)return p;
+ if(m.v1===1&&m.v2===1&&m.v3===1&&m.cl===1&&mq2(m)===1&&mq3(m)===1&&mke(m)===1)return p;
+ return p.V3?mam3(p.V1*m.v1,p.V2*m.v2,p.V3*m.v3,p.CL*m.cl,p.Q2*mq2(m),p.Q3*mq3(m),p.ke0?p.ke0*mke(m):p.ke0)
+            :mam2(p.V1*m.v1,p.V2*m.v2,p.CL*m.cl,p.Q*mq2(m))}
 
 // ---- other hypnotics ---------------------------------------------------------------------------
 // Midazolam. Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples,
@@ -374,8 +379,8 @@ const midazParams=pt=>({drug:'midaz',cf:1000,...scaleMods(mam3(32.2,53,245,0.43,
 // which is the contrast with morphine's M6G.
 function remimazParams(pt){
  const v=pt.wt/60,c=v**0.75,m=pt.mods||NOMODS;
- const V1=16*v*m.v1,V2=22.6*v*m.v2,V3=23.5*v*m.v3,CL=1.21*c*m.cl,Q2=2.61*c*m.q,Q3=0.227*c*m.q;
- const ktr=0.447,V5=3.72*v,V6=5.15*v,CLm=0.0637*c,Q4=0.166*c,ke0=pt.rmKe0;
+ const V1=16*v*m.v1,V2=22.6*v*m.v2,V3=23.5*v*m.v3,CL=1.21*c*m.cl,Q2=2.61*c*mq2(m),Q3=0.227*c*mq3(m);
+ const ktr=0.447,V5=3.72*v,V6=5.15*v,CLm=0.0637*c,Q4=0.166*c,ke0=pt.rmKe0*mke(m);
  const k10=CL/V1,k12=Q2/V1,k13=Q3/V1,k21=Q2/V2,k31=Q3/V3,km=CLm/V5,q45=Q4/V5,q54=Q4/V6;
  return sys({n:7,ce:3,drug:'remimaz',cf:1000,V1,V2,V3,CL,Q2,Q3,ke0,k10,k12,k13,k21,k31,Vss:V1+V2+V3,
   V5,V6,CLm,ktr,metIdx:5,metV:V5,
@@ -399,7 +404,7 @@ const MOR={CL:47.5/60,V1:190,Q:76.1/60,V2:243,clM3:1.44/60,vM3:8.02,clM6:1.78/60
 const metScale=(egfr,alb)=>(Math.max(1,egfr)/MOR.eRef)**MOR.eExp*(Math.max(5,alb)/MOR.aRef)**MOR.aExp;
 function morphineParams(pt){
  const m=pt.mods||NOMODS,s=metScale(pt.egfr,pt.alb);
- const V1=MOR.V1*m.v1,V2=MOR.V2*m.v2,CL=MOR.CL*m.cl,Q=MOR.Q*m.q;
+ const V1=MOR.V1*m.v1,V2=MOR.V2*m.v2,CL=MOR.CL*m.cl,Q=MOR.Q*mq2(m);
  const k10=CL/V1,k12=Q/V1,k21=Q/V2,km3=MOR.clM3*s/MOR.vM3,km6=MOR.clM6*s/MOR.vM6;
  return sys({n:4,ce:null,drug:'morphine',cf:1000,V1,V2,CL,Q,k10,k12,k21,Vss:V1+V2,
   vM3:MOR.vM3,vM6:MOR.vM6,clM3:MOR.clM3*s,clM6:MOR.clM6*s,m3Idx:2,m6Idx:3,metS:s,
@@ -474,8 +479,8 @@ function ketParams(pt,racemic){
  const ktr=2/KET.mtt; // two transit compartments share one mean transit time
  for(const S of [0,1]){ // 0 = S-enantiomer, 1 = R
   const o=S*8,R=S===1;
-  const CL=KET.CL*c*m.cl*(R?1-KET.rCL:1),Q=KET.Q*c*m.q;
-  const nkCL=KET.nkCL*c*m.cl*(R?1-KET.rNkCL:1),nkQ=KET.nkQ*c*m.q*(R?1-KET.rNkQ:1);
+  const CL=KET.CL*c*m.cl*(R?1-KET.rCL:1),Q=KET.Q*c*mq2(m);
+  const nkCL=KET.nkCL*c*m.cl*(R?1-KET.rNkCL:1),nkQ=KET.nkQ*c*mq2(m)*(R?1-KET.rNkQ:1);
   const dhCL=KET.dhCL*c*m.cl*(R?1-KET.rDhCL:1);
   const dhMTT=KET.dhMTT*(racemic?1+KET.racDhMTT:1)*(R?1-KET.rDhMTT:1),kdh=1/dhMTT;
   const k10=CL/V1,k12=Q/V1,k21=Q/V2;
@@ -490,7 +495,7 @@ function ketParams(pt,racemic){
   A[o+7][o+6]=kdh;       A[o+7][o+7]=-dhCL/V1;
   A[16][o+4]=(1-KET.fDH)*n10;                        // the other 70% to a shared HNK pool
  }
- const hCL=KET.hnkCL*c*m.cl,hQ=KET.hnkQ*c*m.q*(racemic?1+KET.racHnkQ:1);
+ const hCL=KET.hnkCL*c*m.cl,hQ=KET.hnkQ*c*mq2(m)*(racemic?1+KET.racHnkQ:1);
  A[16][16]+=-(hCL/V1+hQ/V1);A[16][17]=hQ/hnkV2;
  A[17][16]=hQ/V1;A[17][17]=-hQ/hnkV2;
  A[18][0]=KET.ke0co/V1;A[18][18]=-KET.ke0co;        // cardiac output follows S-ketamine
@@ -498,7 +503,7 @@ function ketParams(pt,racemic){
  const b=new Array(n).fill(0);
  if(racemic){b[0]=0.5;b[8]=0.5}else b[0]=1;
  return sys({n,A,b,ce:null,drug:racemic?'ketamine':'esket',cf:1,racemic,
-  V1,V2,CL:KET.CL*c*m.cl,Q:KET.Q*c*m.q,Vss:V1+V2,nkV1:V1,nkV2,dhV1:V1,hnkV1:V1,hnkV2,
+  V1,V2,CL:KET.CL*c*m.cl,Q:KET.Q*c*mq2(m),Vss:V1+V2,nkV1:V1,nkV2,dhV1:V1,hnkV1:V1,hnkV2,
   cpIdx:racemic?[0,8]:[0],
   iS:0,iR:8,iNKs:4,iNKr:12,iDHs:7,iDHr:15,iHNK:16,iCOk:18,iCOn:19})}
 // Cardiac output, Kamp 2021: S-ketamine raises it and S-norketamine lowers it, each on its own
@@ -506,6 +511,39 @@ function ketParams(pt,racemic){
 // baseline (a trend term of +0.38 L/min over 5 h) is left out: it belonged to the experiment.
 const KCO={base:6.8,c25k:1.68,c25n:0.673};
 const ketCO=(ceK,ceN)=>KCO.base*(1+0.25*ceK/KCO.c25k-0.25*ceN/KCO.c25n);
+
+// ---- how much patients differ -------------------------------------------------------------------
+// Every curve on this page is a population typical value, and the papers also report how widely their
+// own subjects scattered around it. These are those numbers: the variance of the random effect on each
+// parameter, on the log scale. A drug appears here only if its paper published them, which is why
+// several do not. Nothing is assumed: a drug with no entry gets no band.
+const cvv=p=>Math.log(1+(p/100)**2); // a coefficient of variation in per cent, as a log-scale variance
+const IIV={
+ propofol:{w:{v1:0.610,v2:0.565,v3:0.597,cl:0.265,q2:0.346,q3:0.209,ke0:0.702},
+  src:"Eleveld 2018, Tables 2 and 3: the between-patient coefficient of variation is 92% on the central volume, 55% on clearance and 101% on ke0."},
+ remimaz:{w:{v1:cvv(55),v2:cvv(32.1),cl:cvv(20),q2:cvv(24.3)},
+  src:'Chen 2024, Table 3: 55% on the central volume, 20% on clearance. No variability was reported for ke0.'},
+ morphine:{w:{cl:cvv(53.4)},
+  src:'Franken 2016: 53% on morphine clearance. The volumes carried no reported variability, so only clearance is sampled.'},
+ ketamine:{w:{v1:cvv(20.2),v2:cvv(17.6),cl:cvv(10.7),q2:cvv(20.5)},
+  src:'Kamp 2020, Table 1: 20% on the central volume and 11% on clearance, the tightest on this page.'},
+ esket:{w:{v1:cvv(20.2),v2:cvv(17.6),cl:cvv(10.7),q2:cvv(20.5)},
+  src:'Kamp 2020, Table 1: 20% on the central volume and 11% on clearance.'}};
+// A fixed seed, so the same case always draws the same patients and the band does not shimmer.
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;
+ let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+const normals=(r,n)=>{const out=[];
+ while(out.length<n){const u=Math.max(1e-12,r()),v=r();
+  const m=Math.sqrt(-2*Math.log(u));out.push(m*Math.cos(2*Math.PI*v),m*Math.sin(2*Math.PI*v))}
+ return out.slice(0,n)};
+// One virtual patient: each parameter multiplied by exp(omega x z), on top of whatever the reader set.
+function sampleMods(key,base,r){
+ const W=IIV[key];if(!W)return null;
+ const ks=Object.keys(W.w),z=normals(r,ks.length),m={...NOMODS,...base};
+ ks.forEach((k,i)=>{const f=Math.exp(Math.sqrt(W.w[k])*z[i]);
+  if(k==='q2'||k==='q3'||k==='ke0')m[k]=(m[k]??1)*f;else m[k]=(m[k]??1)*f});
+ if(base&&base.q!==undefined&&base.q!==1){m.q2=(m.q2??1)*base.q;m.q3=(m.q3??1)*base.q}
+ return m}
 
 // ---- a regimen ---------------------------------------------------------------------------------
 // d = {bol: [{t, amt}] given at once, segs: [{a, b, r}] constant rates from minute a to b}. The rate is
@@ -798,7 +836,7 @@ const PRE={
 const $=id=>document.getElementById(id);
 const clone=r=>JSON.parse(JSON.stringify(r));
 const st={pre:'induct',m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,eff:'bis',
- main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
+ main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,band:false,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
 const NUMF=['t','v','a','d','b','r','dur','tgt'];
 const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||Number.isFinite(r[f]))
  &&(r.u===undefined||typeof r.u==='string')&&(r.e===undefined||r.e==='d'||r.e==='b')
@@ -808,7 +846,7 @@ const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||N
 function applySaved(s){
  if(!s||typeof s!=='object')return false;
  for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
- if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj'])if(typeof s[k]==='boolean')st[k]=s[k];
+ if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band'])if(typeof s[k]==='boolean')st[k]=s[k];
  if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;
  if(['bis','resp','tol','moaa','haemo'].includes(s.eff))st.eff=s.eff;
  if(s.rmKe0===1.38||s.rmKe0===0.257)st.rmKe0=s.rmKe0;
@@ -836,7 +874,7 @@ const unb64u=s=>{const x=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
  const b=new Uint8Array(x.length);for(let i=0;i<x.length;i++)b[i]=x.charCodeAt(i);
  return new TextDecoder().decode(b)};
 const SHDEF={m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,
- eff:'bis',scr:75,alb:40,ffm:0};
+ eff:'bis',scr:75,alb:40,ffm:0,band:false};
 function caseParam(){
  const o={};
  for(const k of Object.keys(SHDEF))if(st[k]!==SHDEF[k])o[k]=st[k];
@@ -899,6 +937,7 @@ onChip('eff','e',v=>{st.eff=v});
 // The address bar is written only when a link is asked for, not on every change: browsers throttle
 // repeated history writes, and a URL that churns under the reader is worse than one that is correct
 // the moment they want it.
+$('band').addEventListener('click',()=>{st.band=!st.band;sched()});
 $('copyLink').addEventListener('click',async()=>{
  const b=$('copyLink'),url=location.href.split('#')[0]+'#c='+caseParam();
  try{history.replaceState(null,'','#c='+caseParam())}catch(e){}
@@ -1050,6 +1089,10 @@ function lineChart(o){
   if(h.lab){const [lx,ly]=spot(Y(h.v),6.3*h.lab.length);s+=`<text x="${lx}" y="${ly}" font-size="11" fill="${h.c}">${h.lab}</text>`}}
  for(const v of o.vls||[])if(v.t>=o.x0&&v.t<=o.x1)s+=`<line x1="${X(v.t)}" x2="${X(v.t)}" y1="${m.t}" y2="${m.t+ih}" stroke="var(--mute)" stroke-dasharray="2 4"/>`+(v.lab?`<text x="${X(v.t)+(v.left?-4:4)}" y="${m.t+10}" text-anchor="${v.left?'end':'start'}" font-size="11" fill="var(--mute)">${v.lab}</text>`:'');
  s+=`<g clip-path="url(#${id})">`;
+ for(const rb of o.ribbons||[]){const cl=v=>Y(Math.min(v,o.ymax*1.5));
+  const up=rb.hi.filter(q=>q[1]!=null).map(([t,v])=>X(t).toFixed(1)+','+cl(v).toFixed(1));
+  const dn=rb.lo.filter(q=>q[1]!=null).slice().reverse().map(([t,v])=>X(t).toFixed(1)+','+cl(v).toFixed(1));
+  if(up.length&&dn.length)s+=`<polygon points="${up.concat(dn).join(' ')}" fill="${rb.c}" opacity="${rb.o||0.16}"/>`}
  for(const l of o.lines)if(l.pts.length)s+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}"${l.dash?` stroke-dasharray="${l.dash}"`:''} stroke-linejoin="round" points="${l.pts.map(([t,v])=>X(t).toFixed(1)+','+Y(Math.min(v,o.ymax*1.5)).toFixed(1)).join(' ')}"/>`;
  s+='</g>';
  for(const q of o.dots||[])if(Number.isFinite(q.t)&&Number.isFinite(q.v)&&q.t>=o.x0&&q.t<=o.x1&&q.v<=o.ymax)s+=`<circle cx="${X(q.t)}" cy="${Y(q.v)}" r="${q.open?5.5:4}" fill="${q.open?'var(--bg)':q.c}" stroke="${q.c}" stroke-width="${q.open?2.5:0}"/>`+(q.lab?`<text x="${X(q.t)+(X(q.t)>m.l+iw*0.7?-9:9)}" y="${Y(q.v)-9}" text-anchor="${X(q.t)>m.l+iw*0.7?'end':'start'}" font-size="11" fill="${q.c}">${q.lab}</text>`:'');
@@ -1071,6 +1114,7 @@ function concChart(fig,svg,x0,x1,rel,ov,oth,ymax,extra){ // plasma, effect site,
 function drawMain(){if(!CH)return;const c=CH;
  concChart('fm','cMain',0,c.Tend,null,c.ov,c.oth.map(o=>({m:o.m,pts:o.ov})),c.ym,{hlLab:true,cpMax:c.cpMax,
   // the level of interest is drawn in its own colour, so skip a Ramsay line sitting on top of it
+  ribbons:c.band?[{lo:c.band.lo,hi:c.band.hi,c:'var(--ink)'}]:[],
   moreHls:st.hyp==='midaz'?RAMSAY.filter(r=>r[1]<c.ym&&Math.abs(r[1]-c.L)>c.ym*0.015).map(r=>({v:r[1],c:'var(--mute)',lab:'Ramsay '+r[0]})):[],
   vls:c.S.T<c.Tend&&c.S.T>0?[{t:c.S.T,lab:c.lastLab,left:c.S.T>c.Tend*0.85}]:[],
   dots:[c.S.bp?{t:c.S.bp.t,v:c.S.bp.ce,c:'var(--ink)'}:null,c.onset!=null?{t:c.onset,v:c.Lof(c.onset),c:'var(--acid)',open:true}:null,
@@ -1216,6 +1260,9 @@ function update(){
   mods:st.mods,ffmOv:st.ffm,egfr,alb:st.alb};
  const anyProp=st.D.some(x=>x.k==='propofol');
  const P={};if(anyProp||!st.D.length)for(const m of MS)P[m]=pkParams(m,pt);
+ const paramsFor2=(k,q)=>k==='propofol'?pkParams(st.m,q):k==='midaz'?midazParams(q)
+  :k==='remimaz'?remimazParams(q):k==='dex'?dexParams(q)
+  :k==='ketamine'?ketParams(q,true):k==='esket'?ketParams(q,false):opioidParams(k,q);
  const paramsFor=k=>k==='propofol'?P[st.m]:k==='midaz'?midazParams(pt)
   :k==='remimaz'?remimazParams(pt):k==='dex'?dexParams(pt)
   :k==='ketamine'?ketParams(pt,true):k==='esket'?ketParams(pt,false):opioidParams(k,pt);
@@ -1265,7 +1312,8 @@ function update(){
  const oth=others.map(m=>({m,ov:scaleC(P[m],curve(P[m],d,0,Tend,600)),ov1:scaleC(P[m],curve(P[m],d,0,z1,450)),
   ov2:multi?scaleC(P[m],curve(P[m],d,z2a,z2b,450)):[]}));
  const ceMax=(arr,k)=>Math.max(0,...arr.map(q=>q[2]),...oth.map(o=>Math.max(0,...o[k].map(q=>q[2]))));
- const ym=niceMax(Math.max(ceMax(ov,'ov'),L,0.5)*1.2),ym1=niceMax(Math.max(ceMax(ov1,'ov1'),L,0.5)*1.2),
+ let ym=niceMax(Math.max(ceMax(ov,'ov'),L,0.5)*1.2);
+ const ym1=niceMax(Math.max(ceMax(ov1,'ov1'),L,0.5)*1.2),
   ym2=multi?niceMax(Math.max(ceMax(ov2,'ov2'),L,0.5)*1.2):1;
  // a panel for every other drug that is actually being given
  const OT=DS.filter(x=>x.i!==M.i&&x.any).map(x=>{
@@ -1286,7 +1334,37 @@ function update(){
   if(d.inf.tci&&st.D.length){const r=st.D[mi].rows.find(q=>q.k==='t'&&Math.abs(q.a-d.inf.a)<1e-9);
    if(r)iSegs=build(st.D[mi].rows,st.wt,hd.cls,p,hd.umax,d.inf.a+Dmax).infSegs}
   cc=contextCurve(p,d,d.inf,asBase(p,Lof),Dmax,36,1440,iSegs)}
- CH={d,L,L0,Lof,dyn,crAt,S:s,Tend,ov,ov1,ov2,oth,ym,ym1,ym2,z1,z2a,z2b,onset,ever,eff,cc,Dmax,infDur,
+ // A band of virtual patients, drawn from the variability the drug's own paper reported. The seed is
+ // fixed so the same case always draws the same patients.
+ let band=null;
+ $('band').hidden=!IIV[mk];
+ $('band').setAttribute('aria-pressed',String(!!st.band&&!!IIV[mk]));
+ $('bandRef').textContent=IIV[mk]
+  ?(st.band?IIV[mk].src:`${hd.n} has published between-patient variability; switch this on to draw it as a band around the curve.`)
+  :`No between-patient variability is carried for ${hd.n.toLowerCase()}: its paper did not report it, and the page will not invent a spread it cannot cite.`;
+ if(st.band&&IIV[mk]&&any){
+  const r=rng(1234567),N=40,G=80,ts=[];
+  for(let i=0;i<=G;i++)ts.push(Tend*i/G);
+  const rows=[],wakes=[];
+  for(let k=0;k<N;k++){
+   const q=paramsFor2(mk,{...pt,mods:sampleMods(mk,st.mods,r)});
+   const dd=build(st.D[mi].rows,st.wt,hd.cls,q,hd.umax);
+   let x=stateAt(q,dd,0);const vals=[Ced(q,x)];
+   for(let i=1;i<ts.length;i++){x=span(q,dd,x,ts[i-1],ts[i]);vals.push(Ced(q,x))}
+   rows.push(vals);
+   const T2=lastInput(dd);let w=null;
+   for(let i=1;i<ts.length;i++)if(ts[i]>=T2-1e-9&&vals[i]<=Lof(ts[i])){w=Math.max(0,ts[i]-T2);break}
+   wakes.push(w)}
+  const pct=(a,pp)=>{const b=a.filter(v=>v!=null&&Number.isFinite(v)).sort((u,v)=>u-v);
+   if(!b.length)return null;const kk=(b.length-1)*pp,f=Math.floor(kk);
+   return b[f]+(b[Math.min(b.length-1,f+1)]-b[f])*(kk-f)};
+  band={n:N,src:IIV[mk].src,
+   lo:ts.map((t,i)=>[t,pct(rows.map(v=>v[i]),0.1)]),
+   hi:ts.map((t,i)=>[t,pct(rows.map(v=>v[i]),0.9)]),
+   wlo:pct(wakes,0.1),whi:pct(wakes,0.9),never:wakes.filter(v=>v==null).length};
+  const top=band.hi.filter(q=>q[1]!=null).map(q=>q[1]);
+  if(top.length)ym=Math.max(ym,niceMax(Math.max(...top)*1.08))}
+ CH={d,L,L0,Lof,dyn,crAt,S:s,Tend,ov,ov1,ov2,oth,ym,ym1,ym2,z1,z2a,z2b,onset,ever,eff,cc,Dmax,infDur,band,
   OT,MET,lastLab,relLab,p,conc:hd.conc,prop,amtU:hd.amt};
 
  // the panels those lists need
@@ -1444,6 +1522,11 @@ function update(){
  if(d.ni||d.nt){const css=d.inf&&!d.inf.tci?d.inf.r/p.CL*CF(p):0;
   out.push(`A constant infusion never quite levels off: drug keeps moving into the slow compartment (${n0(p.V3||p.V2)} L), so plasma creeps towards rate ÷ clearance${css?`, ${nOp(css)} ${U} at the last rate (clearance ${n2(p.CL)} L/min)`:''}, over many hours. Each step change moves plasma quickly and the effect site slowly, which is why a rate cut shows up in the brain minutes later.${d.nt?' A target-controlled block does that arithmetic the other way round: the pump is told the concentration and works out the rates, which is why its rate falls steeply at first and then flattens.':''}`)}
  if(any)out.push(`When the last dose is in, plasma falls at once and halves in ${tf(s.cpHalf)}. ${hasCe(mk)?`The effect site starts down only once plasma has dropped below it, ${s.pk.t*60>=1.5?`so Ce keeps rising for ${n0(s.pk.t*60)} s, to ${nOp(s.pkCe)} ${U}, before it falls`:'which here happens within a second'}. `:''}${ever&&s.wake>0?`${E} is below the ${levName} after <b>${tf(s.wake)}</b>, `:''}at half its value after ${tf(s.half)} and at a fifth after ${tf(s.f80)}.`);
+ if(band)out.push(`<b>How much of this should you believe?</b> ${band.n} virtual patients, drawn from the variability the drug's own study reported, give the shaded band: eight in ten of them sit inside it at any moment. ${band.src} `
+  +(band.wlo==null?`Fewer than one in ten of them fall below the ${levName} within ${tf(Tend)}, which is itself the answer.`
+   :`Where the typical patient drops below the ${levName} ${Number.isFinite(s.wake)?tf(s.wake):'never'} after the last dose, eight in ten of them do so between <b>${tf(band.wlo)}</b> and <b>${tf(band.whi)}</b>`
+    +(band.never?`, and ${band.never} of the ${band.n} not at all inside ${tf(Tend)}`:'')
+    +`. That spread is the honest width of every single number on this page.`));
  if(cc)out.push(`The fall is context-sensitive: the longer the infusion, the more drug waits in the slow compartment to flow back and hold plasma up. Stopped after 30 minutes, ${E} would halve in ${tf(interp(cc,30))}; after ${tf(Dmax)}, in ${tf(cc[cc.length-1][2])} (chart below).`);
  if(OT.length)out.push(`Alongside it: ${OT.map(o=>`${o.meta.n.toLowerCase()} at ${nOp(o.ceEnd)} ng/mL when the ${hd.n.toLowerCase()} stops${o.runsOn?`, still running to ${tf(o.T)}`:''}`).join('; ')}. Each is drawn on its own panel below, in its own units.`);
  if(inter)out.push(`On the MAC-reduction scale ${macOp.length>1?'they come to':'that is'} ${nOp(crEnd)} ng/mL of remifentanil, enough to pull the propofol Ce50 for tolerating laryngoscopy down from ${n2(tolC50(0))} to ${n2(tolC50(crEnd))} µg/mL: at the propofol Ce of ${n2(s.ceStop)} µg/mL then, ${n0(100*pTol(s.ceStop,crEnd))}% of patients would tolerate it, against ${n0(100*pTol(s.ceStop,0))}% on propofol alone.`);
