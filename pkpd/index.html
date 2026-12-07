@@ -142,12 +142,16 @@ footer a{color:inherit}
   <div id="drugs"></div>
   <div class="chips sm"><button class="chip" id="band">Show how much patients differ</button>
    <button class="chip" id="pump">Round rates to a pump's steps</button>
-   <select id="pumpStep" aria-label="How finely the pump steps"><option value="0.01">0.01 mL/h</option><option value="0.1">0.1 mL/h</option><option value="1">1 mL/h</option></select></div>
+   <select id="pumpStep" aria-label="How finely the pump steps"><option value="0.01">0.01 mL/h</option><option value="0.1">0.1 mL/h</option><option value="1">1 mL/h</option></select>
+   <button class="chip" id="pmx" hidden>Let propofol and midazolam change each other</button></div>
+  <div class="ref" id="pmxRef"></div>
   <div class="ref" id="bandRef"></div>
   <h3>Patient</h3>
   <div class="chips sm" id="sex"><button class="chip" data-s="m">Man</button><button class="chip" data-s="f">Woman</button></div>
   <div id="f-p"></div>
   <details class="about" id="icuBox"><summary>Critical illness: what if the kinetics were different?</summary>
+   <p class="note" id="haemoNote">Pressure and pulse are different from everything below them: they are fitted covariates, not what-ifs. Vuyk found mean arterial pressure on propofol's V1, V2 and slow distribution clearance, and Lichtenbelt heart rate on midazolam's V3, clearance and fast distribution clearance. They do nothing to any other drug, and nothing at all at the values the two papers' patients sat at, which is where they start.</p>
+   <div id="f-h"></div>
    <p class="note">No propofol, midazolam or remimazolam model carries a covariate for albumin, capillary leak or blood loss, so there is nothing fitted to switch on. These multiply the volumes and clearances of whichever drugs you are running, so you can see how far the curves move when a parameter moves. They are a sensitivity test, not a model of critical illness. Kidney function and albumin do have fitted effects, but only on the morphine metabolites below.</p>
    <div id="f-mods"></div>
    <div class="chips sm"><button class="chip" id="modsReset">Back to the published values</button></div>
@@ -171,6 +175,7 @@ footer a{color:inherit}
   <div class="txt" id="story"></div>
 
   <div id="others"></div>
+  <div id="pmw"></div>
 
   <h2>Effect</h2>
   <div class="chips sm" id="eff"><button class="chip" data-e="bis">BIS</button><button class="chip" data-e="resp">No response to voice</button><button class="chip" data-e="tol">Tolerates laryngoscopy</button><button class="chip" data-e="moaa">Sedation score</button><button class="chip" data-e="haemo">Pressure and heart rate</button><button class="chip" data-e="co">Cardiac output</button></div>
@@ -216,7 +221,8 @@ footer a{color:inherit}
    <li>Eleveld's opioid switch stands for concomitant anaesthetic drugs (an opioid, or local anaesthetic) and is yes or no only; it changes the propofol kinetics, not the interaction. It lowers clearance by 10% at 35 years and 18% at 70, and the slow volume by 38% and 62%. Eleveld assumed it on for anaesthesia and off for sedation.</li>
    <li>Schnider's clearance uses James's lean body mass, which turns down again at high weight; the page holds it at its peak (BMI 43 in men, 36 in women), as stanpumpR does. Pumps refuse the Schnider model above a BMI of 42 (men) or 35 (women). Marsh scales every volume with total weight, so in obesity real concentrations are likely higher than it shows.</li>
    <li><b>How much patients differ.</b> Every curve here is a population typical value, and the papers behind them also report how widely their own subjects scattered. <b>Show how much patients differ</b> draws forty virtual patients from exactly those numbers — the variance of each parameter's random effect, on the log scale — and shades the band holding eight of ten of them. For propofol that variability is large: Eleveld's coefficients of variation are 92% on the central volume, 55% on clearance and 101% on ke0, which is why the band is wider than most people expect and why the time to wake spans a factor of three rather than a few minutes. The band is drawn from a fixed seed, so the same case always draws the same forty patients and the shape does not shimmer as you change something else. A drug appears only if its own paper published the numbers: propofol, remimazolam, morphine, ketamine and esketamine do, midazolam and dexmedetomidine do not, and for those the page says so rather than inventing a spread. Only the parameters the page can vary are sampled — the volumes, the clearances and, where published, ke0 — so variability sitting on anything else, such as morphine's metabolite volumes, is not in the band. This is between-patient scatter within each model, which is a different thing from whether the model is right: for that, Eleveld's own prospective validation found a precision near 30% and a median bias of −27% in the elderly.</li>
-   <li><b>Several drugs at once.</b> Every drug you add is solved on its own published model, and the kinetics are kept independent: nothing here lets one drug change another's volumes or clearances. That is an assumption, not a finding — propofol does raise midazolam concentrations somewhat by slowing its metabolism, and the page does not model it. What the drugs are allowed to do to each other is act on the same endpoint, and only where a model for the pair exists. Opioids running together are added on the concentration that halves the MAC of isoflurane and treated as one remifentanil equivalent, which assumes they are additive with each other; that is what the MAC-reduction literature supports, but it is an assumption rather than a fitted surface. Two sedatives together are <i>not</i> added: propofol and the benzodiazepines are genuinely synergistic, and no response surface for those pairs is among the models this page carries, so each effect curve belongs to one drug alone and the real depth would be greater than any of them shows. The page says so on screen whenever two sedatives are running. One drug at a time is the one being followed — it owns the summary strip, the main chart, the waking times and the effect panels — and the others are drawn beside it in their own units.</li>
+   <li><b>Propofol with midazolam, the one pair that is modelled both ways.</b> Three studies from Leiden, in the same eight volunteers, measured what these two do to each other, and the page uses all three. Each slows the other's disposition: at 225 ng/mL midazolam cuts propofol's elimination clearance by a sixth and its fast distribution clearance by nearly half, and at 1.2 µg/mL propofol roughly halves midazolam's central volume. Both papers fitted every parameter as value × e<sup>α(covariate − median)</sup>, so taken as a ratio against no co-drug the median cancels and what is left is a plain multiplier that can be laid over whichever propofol model you have chosen rather than only over the parameter set each paper happened to fit. Both studies held the second drug at one steady concentration by target-controlled infusion, so the page does the same: it uses each drug's average across the dosing window, prints both numbers, and holds them at the highest concentration either study actually reached rather than carrying an exponential past its data. For the effects there is a response surface: receptor occupancy rather than an effect site, which is how midazolam gets a time course here without anyone inventing the ke0 it has never been published with. It is the only part of this page that has not been refereed — it is a thesis chapter, not a paper — and the panel says so. The two drugs are <i>additive</i> for pressure, pulse and cardiac output, which the authors checked and could not improve on, so those predictions are complete. For sedation they are synergistic, and the chapter prints how strong the interaction is at its peak and at which mixture, but never the shape of the curve in between, so the page brackets BIS between no interaction and the strongest one instead of drawing a line it cannot source. Each paper also fitted one haemodynamic covariate — mean arterial pressure on propofol, heart rate on midazolam — and those are in the patient box, kept apart from the what-if multipliers because they are the only fitted haemodynamic covariates on either model. The pressure the surface predicts is not fed back into the kinetics; neither paper did that, and the page does not invent it.</li>
+   <li><b>Several drugs at once.</b> Every other drug you add is solved on its own published model, and those kinetics are kept independent: outside the propofol-midazolam pair above, nothing here lets one drug change another's volumes or clearances. That is an assumption, not a finding. What the drugs are otherwise allowed to do to each other is act on the same endpoint, and only where a model for the pair exists. Opioids running together are added on the concentration that halves the MAC of isoflurane and treated as one remifentanil equivalent, which assumes they are additive with each other; that is what the MAC-reduction literature supports, but it is an assumption rather than a fitted surface. Any <i>other</i> two sedatives together are <i>not</i> added: propofol and the benzodiazepines are genuinely synergistic, and no response surface for those other pairs is among the models this page carries, so each effect curve belongs to one drug alone and the real depth would be greater than any of them shows. The page says so on screen whenever that is the case. One drug at a time is the one being followed — it owns the summary strip, the main chart, the waking times and the effect panels — and the others are drawn beside it in their own units.</li>
    <li><b>What a pump can actually deliver.</b> Every drug carries a syringe concentration, which you can change, and every infusion row says what it comes to in millilitres per hour — 6 mg/kg/h of propofol in a 70 kg adult is 42 mL/h of 1%, or 21 of 2%. <b>Round rates to a pump's steps</b> then restricts the pump to whole steps of 0.01, 0.1 or 1 mL/h. For a fixed-rate infusion that is a real constraint: remifentanil at 12 µg/kg/h wants 16.8 mL/h, and a pump stepping in whole millilitres gives 17, which is 850 µg/h instead of 840. For a target-controlled infusion it turns out to matter much less, and the reason is worth seeing: the rounding is applied inside the control loop, so the pump sees the concentration its own coarse step produced and corrects on the next one. Held at 3 µg/mL on a 1 mL/h grid, propofol stays within 0.003 µg/mL of target and the total delivered changes by 0.02%. Dexmedetomidine held at 1 ng/mL wanders by about 1% of target, because its rate is low enough for whole millilitres to be coarse. The honest summary is that a correcting pump absorbs its own rounding, and that is a better thing to know than a worry about it.</li>
    <li><b>Target-controlled infusion.</b> The pump is simulated rather than approximated. Aiming at the plasma, the rate that puts the concentration exactly on target at the end of each control step is solved from the same matrices the rest of the page uses, which is the scheme STANPUMP implements. Aiming at the effect site follows Shafer and Gregg: run as fast as the pump allows while the peak the effect site would reach if everything stopped now is still under the target, then hold the plasma there — which is why the plasma overshoots far above the target during induction and the effect site does not. The control step is 10 s for the first 20 minutes, then 1 minute, then 5, because a two-day run would otherwise compile to tens of thousands of segments for no gain in accuracy. The result is an ordinary list of infusion steps, so every chart and offset time downstream is blind to whether a person or a pump chose the rates. This is the arithmetic a pump does, not a pump: nothing here drives a device, and no pump's own rounding, priming or rate limits are modelled.</li>
    <li><b>Midazolam.</b> Kinetics from Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples, a plain three-compartment model with no covariates (V1 32.2, V2 53, V3 245 L; clearances 0.43, 0.56, 0.39 L/min), giving a terminal half-life of about 15 hours. No ke0 was published with it, and Somma's companion pharmacodynamic paper works on the plasma concentration and a term for the anaesthetic still wearing off, so the page draws plasma only and does not invent an effect site. Somma's abstract gives the concentration at which half of patients reach each Ramsay score (5.7, 71, 171, 260 and 659 ng/mL for 2 to 6) but not the slope, so those are drawn as thresholds and no probability is claimed. α-hydroxymidazolam, which accumulates in renal failure, was clinically insignificant in that population and is not modelled.</li>
@@ -240,6 +246,7 @@ footer a{color:inherit}
 <footer><div>
  <p><b>Propofol models.</b> Eleveld et al., Br J Anaesth 2018 (<a href="https://doi.org/10.1016/j.bja.2018.01.018">doi</a>), with its corrigendum (reference Q2 1.83 L/min; <a href="https://doi.org/10.1016/j.bja.2018.05.045">doi</a>); fat-free mass: Al-Sallami et al., Clin Pharmacokinet 2015 (<a href="https://doi.org/10.1007/s40262-015-0277-z">doi</a>); prospective validation: Vellinga et al., Br J Anaesth 2021 (<a href="https://doi.org/10.1016/j.bja.2020.10.027">doi</a>). Schnider et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199805000-00006">doi</a>) and 1999, which also gives ke0, the time to peak and the C50 for no response to voice (<a href="https://doi.org/10.1097/00000542-199906000-00003">doi</a>). Marsh et al., Br J Anaesth 1991, adult set (<a href="https://doi.org/10.1093/bja/67.1.41">doi</a>); ke0 1.21/min for a peak at 1.6 min, and 0.20/min for 4.5 min: Struys et al., Anesthesiology 2000 (<a href="https://doi.org/10.1097/00000542-200002000-00021">doi</a>); the Diprifusor's 0.26/min as quoted by Stonell et al., Anaesthesia 2006 (<a href="https://doi.org/10.1111/j.1365-2044.2005.04509.x">doi</a>). Marsh, Schnider and the lean-body-mass paradox: Absalom et al., Br J Anaesth 2009 (<a href="https://doi.org/10.1093/bja/aep143">doi</a>).</p>
  <p><b>Opioid models.</b> Remifentanil: Minto et al., Anesthesiology 1997, model development (<a href="https://doi.org/10.1097/00000542-199701000-00004">doi</a>) and application (<a href="https://doi.org/10.1097/00000542-199701000-00005">doi</a>). Fentanyl: Bae et al., Br J Anaesth 2020 (<a href="https://doi.org/10.1016/j.bja.2020.06.066">doi</a>), with the allometric exponents as implemented in stanpumpR; ke0 from Scott &amp; Stanski, J Pharmacol Exp Ther 1987 (<a href="https://pubmed.ncbi.nlm.nih.gov/3100765/">PMID 3100765</a>). Sufentanil: Gepts et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199512000-00010">doi</a>); equilibration half-time from Scott, Cooke &amp; Stanski, Anesthesiology 1991 (<a href="https://doi.org/10.1097/00000542-199101000-00007">doi</a>). Alfentanil: Maitre et al., Anesthesiology 1987 (<a href="https://pubmed.ncbi.nlm.nih.gov/3099604/">PMID 3099604</a>); equilibration half-time from Scott, Ponganis &amp; Stanski, Anesthesiology 1985 (<a href="https://doi.org/10.1097/00000542-198503000-00005">doi</a>). On combining a ke0 with other kinetics: Minto et al., Anesthesiology 2003 (<a href="https://doi.org/10.1097/00000542-200308000-00014">doi</a>). Offset of remifentanil and alfentanil measured: Kapila et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199511000-00009">doi</a>); remifentanil against alfentanil: Egan et al., Anesthesiology 1996 (<a href="https://doi.org/10.1097/00000542-199604000-00009">doi</a>).</p>
+ <p><b>Propofol with midazolam.</b> Midazolam on propofol's kinetics: Vuyk et al., Anesth Analg 2009 (<a href="https://doi.org/10.1213/ane.0b013e31819e4058">doi</a>). Propofol on midazolam's: Lichtenbelt et al., Anesth Analg 2010 (<a href="https://doi.org/10.1213/ANE.0b013e3181da91bb">doi</a>). The response surface for both the sedative and the haemodynamic endpoints is Olofsen, Lichtenbelt, Engbers, Struys, Dahan and Vuyk, chapter 6 of <i>PK-PD modelling of the interaction of propofol and midazolam</i>, Lichtenbelt's Leiden dissertation, 2013, open access (<a href="https://hdl.handle.net/1887/20616">hdl 1887/20616</a>); it carries no journal reference and does not appear in PubMed, so it has not been refereed. Its receptor-occupancy formulation follows Minto et al. (below) and Olofsen et al., Adv Exp Med Biol 2001 (<a href="https://doi.org/10.1007/978-1-4615-1375-9_48">doi</a>), which is where the interaction function I(Q) is defined and which this page could not reach.</p>
  <p><b>Interaction.</b> Hierarchical model for tolerance of shaking and shouting and of laryngoscopy, and the BIS surface: Bouillon et al., Anesthesiology 2004 (<a href="https://doi.org/10.1097/00000542-200406000-00006">doi</a>), parameters as implemented in the Python Anesthesia Simulator; a volunteer response surface for the same pair: Kern et al., Anesthesiology 2004 (<a href="https://doi.org/10.1097/00000542-200406000-00007">doi</a>). Pooled reanalysis as the probability of tolerating laryngoscopy, with sevoflurane: Hannivoort et al., Br J Anaesth 2016 (<a href="https://doi.org/10.1093/bja/aew060">doi</a>). Propofol concentration at return of consciousness against remifentanil: Mertens et al., Anesthesiology 2003 (<a href="https://doi.org/10.1097/00000542-200308000-00016">doi</a>); against alfentanil: Vuyk et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199507000-00003">doi</a>) and the opioid-choice simulations, Anesthesiology 1997 (<a href="https://doi.org/10.1097/00000542-199712000-00033">doi</a>). Opioid potencies compared on isoflurane MAC reduction: fentanyl, McEwan et al., Anesthesiology 1993 (<a href="https://doi.org/10.1097/00000542-199305000-00009">doi</a>); sufentanil, Brunner et al., Br J Anaesth 1994 (<a href="https://doi.org/10.1093/bja/72.1.42">doi</a>); alfentanil, Westmoreland et al., Anesth Analg 1994 (<a href="https://doi.org/10.1213/00000539-199401000-00006">doi</a>); remifentanil, Lang et al., Anesthesiology 1996 (<a href="https://doi.org/10.1097/00000542-199610000-00006">doi</a>). Context-sensitive half-time: Hughes, Glass &amp; Jacobs, Anesthesiology 1992 (<a href="https://doi.org/10.1097/00000542-199203000-00003">doi</a>). Manual scheme used as a check: Roberts et al., Anaesthesia 1988 (<a href="https://doi.org/10.1111/j.1365-2044.1988.tb09061.x">doi</a>). Compared with the open implementations in stanpumpR, the R package tci, PyTCI and the Python Anesthesia Simulator.</p>
  <p><b>Other sedatives, morphine and target control.</b> Midazolam kinetics: Zomorodi et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199812000-00020">doi</a>); its pharmacodynamics and the Ramsay C<sub>50</sub> ladder: Somma et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199812000-00021">doi</a>). Remimazolam and CNS 7054, with the BIS model used here: Chen et al., Pharmaceutics 2024 (<a href="https://doi.org/10.3390/pharmaceutics16091122">doi</a>), open access; the independent kinetics, the arterial ke0 and the context-sensitive half-time it is compared against: Schüttler et al., Anesthesiology 2020 (<a href="https://doi.org/10.1097/ALN.0000000000003103">doi</a>); remimazolam with an opioid: Zhou et al., J Clin Anesth 2020 (<a href="https://doi.org/10.1016/j.jclinane.2020.109899">doi</a>) and Clin Transl Sci 2021 (<a href="https://doi.org/10.1111/cts.13023">doi</a>). Morphine with M3G and M6G, and the eGFR and albumin covariates on metabolite clearance: Franken et al., Clin Pharmacokinet 2016 (<a href="https://doi.org/10.1007/s40262-015-0345-4">doi</a>), open access; a second metabolite model in cancer patients, with eGFR on the same clearances: Oosten et al., Clin Pharmacokinet 2017 (<a href="https://doi.org/10.1007/s40262-016-0471-7">doi</a>). Piritramide: Bouillon et al., Anesthesiology 1999 (<a href="https://doi.org/10.1097/00000542-199901000-00004">doi</a>). Methadone: Ward et al., Paediatr Anaesth 2014 (<a href="https://doi.org/10.1111/pan.12385">doi</a>), open access; the adult enantiomer model this page could not reach is Henthorn &amp; Kharasch, Clin Pharmacol Ther 2025 (<a href="https://doi.org/10.1002/cpt.70147">doi</a>). Ketamine and esketamine: Kamp et al., Br J Anaesth 2020 (<a href="https://doi.org/10.1016/j.bja.2020.06.067">doi</a>) for the stereoselective kinetics of ketamine, norketamine, dehydronorketamine and hydroxynorketamine; cardiac output from Kamp et al., Br J Anaesth 2021 (<a href="https://doi.org/10.1016/j.bja.2021.02.034">doi</a>), open access; analgesic potencies of the two formulations from Dahan et al., ACS Pharmacol Transl Sci 2024 (<a href="https://doi.org/10.1021/acsptsci.4c00133">doi</a>), open access. Dexmedetomidine: kinetics from Hannivoort et al., Anesthesiology 2015 (<a href="https://doi.org/10.1097/ALN.0000000000000740">doi</a>); the bispectral index, the MOAA/S score and rousability from Colin et al., Br J Anaesth 2017 (<a href="https://doi.org/10.1093/bja/aex085">doi</a>), and mean arterial pressure and heart rate from its companion paper (<a href="https://doi.org/10.1093/bja/aex086">doi</a>). The alternative Emax parameterization used for heart rate is Schoemaker, van Gerven &amp; Cohen, J Pharmacol Toxicol Methods 1998. eGFR by the four-variable MDRD equation: Levey et al. Target-controlled infusion: plasma targeting after Kruger-Thiemer as STANPUMP implements it, and effect-site targeting after Shafer &amp; Gregg, J Pharmacokinet Biopharm 1992 (<a href="https://doi.org/10.1007/BF01070999">doi</a>). Those references were found through PubMed.</p>
  <p>For education and cross-checking. Not a prescription, and not a pump: the target-controlled infusion here is a simulation of the arithmetic a pump does, with none of a real device's limits, rounding or safety behaviour, and nothing on this page drives anything.</p>
@@ -580,6 +587,103 @@ const MET={V1:21.5,V2:75.1,V3:484,CL:9.45/60,Q2:324.6/60,Q3:136.4/60};
 const methParams=pt=>{const v=pt.wt/70,c=v**0.75,m=pt.mods||NOMODS;
  return {drug:'meth',cf:1000,...scaleMods(mam3(MET.V1*v,MET.V2*v,MET.V3*v,MET.CL*c,MET.Q2*c,MET.Q3*c,null),m)}};
 
+// ---- propofol and midazolam change each other's kinetics ----------------------------------------
+// Two crossover studies in the same eight volunteers, from Leiden, measured the interaction in both
+// directions. Both fitted every parameter as value * exp(alpha * (covariate - the covariate's median)).
+// Taken as a ratio against no co-drug the median cancels and what is left is exp(alpha * C), a plain
+// multiplier, which is why it can be laid over whichever propofol or midazolam model is selected
+// rather than only over the parameter set each paper happened to fit.
+//   Vuyk 2009, table 2, final column: midazolam lowers propofol's three clearances.
+//   Lichtenbelt 2010, table 2, final column: propofol lowers midazolam's V1, Cl1 and Cl2.
+// Each paper also fitted one haemodynamic covariate, and those are the only published haemodynamic
+// covariates on either model, so they are kept apart from the unfitted "what if" multipliers.
+const CF=p=>p.cf||1; // the drug's own reporting unit per mg/L
+const PMX={
+ mdzOnProp:{cl:-8.18e-4,q2:-2.80e-3,q3:-5.23e-4}, // per ng/mL of plasma midazolam
+ propOnMdz:{v1:-4.90e-4,cl:-1.88e-4,q2:-2.27e-4}, // per ng/mL of blood propofol
+ mapOnProp:{v1:-2.46e-2,v2:1.07e-2,q3:1.40e-2},mapRef:74.017,  // per mmHg, Vuyk's median
+ // Lichtenbelt's table 2 prints the heart-rate term on Cl2 as 3.10e-3. It cannot be: at that size it
+ // misses all three heart rates in the same paper's own table 3, and it could not carry the
+ // significance mark the table puts on it, its standard error being 6.69e-3. At 3.10e-2 it reproduces
+ // table 3 at 40, 63 and 90 beats/min to three figures and the significance mark makes sense. The
+ // tests below pin it to that table rather than to the printed exponent.
+ hrOnMdz:{v3:-1.54e-2,cl:8.95e-3,q2:3.10e-2},hrRef:63.421};    // per beat/min, Lichtenbelt's median
+// The highest concentration of the background drug either study actually measured. An exponential
+// covariate will happily carry on past that and halve a volume again, so the level handed to it is
+// held here instead, and the page says when that happens.
+const PMXMAX={mdz:334,prop:1.5};
+const mulMods=(...ms)=>{const o={};for(const k of Object.keys(NOMODS)){let v=1;
+ for(const m of ms)if(m&&Number.isFinite(m[k]))v*=m[k];o[k]=v}return o};
+const pmxMods=(o,x)=>{const m={...NOMODS};if(x)for(const k in o)m[k]=Math.exp(o[k]*x);return m};
+const dStart=d=>{const v=[...d.bol.filter(b=>b.amt>0).map(b=>b.t),...d.segs.filter(g=>g.r>0).map(g=>g.a)];
+ return v.length?Math.min(...v):0};
+// Both studies held the second drug at one steady concentration by target-controlled infusion for the
+// whole session, and both simulated the interaction at a single level. So does this: the level used is
+// each drug's average concentration across the window in which either drug is being given, and the page
+// says on screen which two numbers it used rather than hiding a moving covariate inside the curves.
+const pmxWin=(a,b)=>{const t0=Math.min(dStart(a),dStart(b)),t1=Math.max(lastInput(a),lastInput(b));
+ return [t0,Math.max(t0+1,t1)]};
+const pmxMean=(p,d,w)=>{const n=120,c=curve(p,d,w[0],w[1],n);let s=0;
+ for(let i=0;i<n;i++)s+=0.5*(c[i][1]+c[i+1][1]);return s/n*CF(p)};
+
+// ---- what propofol and midazolam do together ----------------------------------------------------
+// Olofsen, Lichtenbelt, Engbers, Struys, Dahan and Vuyk, chapter 6 of Lichtenbelt's Leiden thesis
+// (2013, handle 1887/20616), fitted to the same volunteers as the two kinetic studies above. It was
+// never published as a paper, and the page says so on screen, because that is the one thing a reader
+// cannot check for themselves.
+// Receptor occupancy rather than an effect site, which is how midazolam gets a time course here
+// without anyone inventing the ke0 it has never been given:
+//   dRP/dt = kon_P/I . CP . (1 - RP - RM) - koff_P . RP        (and the same for midazolam)
+//   effect = Emax . (1 - (RP + RM)^g),  C50 = koff / kon
+// CP is blood propofol in ug/mL and CM plasma midazolam in ng/mL, which is what the models above
+// already report. At steady state that collapses to Emax(1 - (U/(1+U))^g) with U = (UP + UM)/I.
+// I is the interaction. For the three haemodynamic measures the authors found none, so I = 1 and the
+// surface is complete. For BIS it falls to Imax = 0.325 at Q = Qmax = 0.737, where Q = UM/(UP + UM);
+// the chapter prints those two numbers but never the shape of I(Q) between them, so this page brackets
+// BIS between no interaction and the strongest one rather than drawing a curve it cannot source.
+const PMD={
+ bis:{konP:0.0484,koffP:0.136,konM:0.000216,koffM:0.0462,emax:97.9,g:2.05,imax:0.325,qmax:0.737,
+  lab:'BIS',u:''},
+ map:{konP:0.0180,koffP:0.0401,konM:0.000232,koffM:0.120,emax:80.6,g:1.91,
+  lab:'Mean arterial pressure',u:'mmHg'},
+ hr:{konP:0.00300,koffP:0.00221,konM:0.0000343,koffM:0.00501,emax:66.6,g:2.93,
+  lab:'Heart rate',u:'beats/min'},
+ co:{konP:0.00145,koffP:0.00553,konM:0.00000788,koffM:0.00706,emax:7.48,g:1,
+  lab:'Cardiac output',u:'L/min'}};
+const pmdC50=(e,d)=>d==='p'?e.koffP/e.konP:e.koffM/e.konM;
+const pmdEff=(e,R)=>e.emax*(1-Math.pow(Math.min(1,Math.max(0,R)),e.g));
+const pmdU=(e,cp,cm)=>cp/pmdC50(e,'p')+cm/pmdC50(e,'m');
+const pmdSS=(e,cp,cm,I)=>{const U=pmdU(e,cp,cm)/(I||1);return pmdEff(e,U/(1+U))};
+const pmdQ=(e,cp,cm)=>{const u=pmdU(e,cp,cm);return u>0?(cm/pmdC50(e,'m'))/u:0};
+// The concentration giving half the maximum effect. Because the exponent sits outside the occupancy
+// term, half of Emax is not reached at 50% occupancy: it needs R = 2^(-1/g), hence this.
+const pmdEC50=(e,d)=>{const h=Math.pow(2,-1/e.g);return pmdC50(e,d)*h/(1-h)};
+// Blood propofol in ug/mL per ng/mL of plasma midazolam, at the ratio where the interaction is
+// strongest: ((1 - Qmax)/Qmax) . C50P/C50M.
+const pmdOpt=()=>{const e=PMD.bis;return (1-e.qmax)/e.qmax*pmdC50(e,'p')/pmdC50(e,'m')};
+// The concentration of one drug alone that would reach a given effect, for "what would this have
+// taken without the other one".
+const pmdSolo=(e,v,d)=>{const r=Math.max(0,Math.min(1,v/e.emax));
+ const R=Math.pow(1-r,1/e.g);return R>=1?Infinity:pmdC50(e,d)*R/(1-R)};
+function pmdGrid(pp,dp,pm,dm,T){const n=Math.min(4000,Math.max(600,Math.ceil(T/0.25))),h=T/n;
+ return {n,h,cp:curve(pp,dp,0,T,n).map(q=>q[1]*CF(pp)),cm:curve(pm,dm,0,T,n).map(q=>q[1]*CF(pm))}}
+// Runge-Kutta on the two occupancies. They are not linear in the states, so they cannot ride on the
+// matrix exponential the kinetics use; at a quarter of a minute a step this costs nothing.
+function pmdRun(e,g,I,only){ // only: 'p' keeps the propofol alone, 'm' the midazolam alone
+ const h=g.h,kI=1/(I||1),o=new Array(g.n+1);let Rp=0,Rm=0;
+ const at=(a,i,f)=>a[i]+(a[Math.min(i+1,g.n)]-a[i])*f;
+ const cpA=only==='m'?()=>0:(i,f)=>at(g.cp,i,f),cmA=only==='p'?()=>0:(i,f)=>at(g.cm,i,f);
+ const der=(i,f,a,b)=>{const fr=Math.max(0,1-a-b);
+  return [e.konP*kI*cpA(i,f)*fr-e.koffP*a,e.konM*kI*cmA(i,f)*fr-e.koffM*b]};
+ o[0]=e.emax;
+ for(let i=0;i<g.n;i++){
+  const k1=der(i,0,Rp,Rm),k2=der(i,0.5,Rp+h/2*k1[0],Rm+h/2*k1[1]),
+   k3=der(i,0.5,Rp+h/2*k2[0],Rm+h/2*k2[1]),k4=der(i+1,0,Rp+h*k3[0],Rm+h*k3[1]);
+  Rp+=h/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]);Rm+=h/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1]);
+  Rp=Math.max(0,Rp);Rm=Math.max(0,Rm);const s=Rp+Rm;if(s>1){Rp/=s;Rm/=s}
+  o[i+1]=pmdEff(e,Rp+Rm)}
+ return o}
+
 // ---- a regimen ---------------------------------------------------------------------------------
 // d = {bol: [{t, amt}] given at once, segs: [{a, b, r}] constant rates from minute a to b}. The rate is
 // collapsed to a sorted breakpoint table once, so a target-controlled infusion compiled into hundreds of
@@ -766,6 +870,8 @@ const F={
  scr:{l:'Creatinine',u:'µmol/L',min:20,max:700,s:5,d:0,g:'p'},
  alb:{l:'Albumin',u:'g/L',min:10,max:55,s:1,d:0,g:'p'},
  ffm:{l:'Fat-free mass',u:'kg',min:0,max:120,s:1,d:0,g:'p'},
+ map:{l:'Mean arterial pressure',u:'mmHg',min:40,max:130,s:1,d:0,g:'h'},
+ hr:{l:'Heart rate',u:'beats/min',min:30,max:150,s:1,d:0,g:'h'},
  wake:{l:'Wake-up Ce',u:'µg/mL',min:0.3,max:5,s:0.05,d:2,g:'w'}};
 // the "what if" multipliers, which are not fitted to anything
 const MF={v1:'Central volume V1',v2:'Fast peripheral V2',v3:'Slow peripheral V3',cl:'Clearance',q:'Q2 and Q3'};
@@ -881,7 +987,7 @@ const PRE={
 const $=id=>document.getElementById(id);
 const clone=r=>JSON.parse(JSON.stringify(r));
 const st={pre:'induct',m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,eff:'bis',
- main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,band:false,pump:false,pumpStep:0.1,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
+ main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,map:74,hr:63,band:false,pump:false,pumpStep:0.1,pmx:true,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
 const NUMF=['t','v','a','d','b','r','dur','tgt'];
 const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||Number.isFinite(r[f]))
  &&(r.u===undefined||typeof r.u==='string')&&(r.e===undefined||r.e==='d'||r.e==='b')
@@ -891,7 +997,7 @@ const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||N
 function applySaved(s){
  if(!s||typeof s!=='object')return false;
  for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
- if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band','pump'])if(typeof s[k]==='boolean')st[k]=s[k];
+ if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band','pump','pmx'])if(typeof s[k]==='boolean')st[k]=s[k];
  if([0.01,0.1,1].includes(s.pumpStep))st.pumpStep=s.pumpStep;
  if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;
  if(['bis','resp','tol','moaa','haemo'].includes(s.eff))st.eff=s.eff;
@@ -921,7 +1027,7 @@ const unb64u=s=>{const x=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
  const b=new Uint8Array(x.length);for(let i=0;i<x.length;i++)b[i]=x.charCodeAt(i);
  return new TextDecoder().decode(b)};
 const SHDEF={m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,
- eff:'bis',scr:75,alb:40,ffm:0,band:false,pump:false,pumpStep:0.1};
+ eff:'bis',scr:75,alb:40,ffm:0,map:74,hr:63,band:false,pump:false,pumpStep:0.1,pmx:true};
 function caseParam(){
  const o={};
  for(const k of Object.keys(SHDEF))if(st[k]!==SHDEF[k])o[k]=st[k];
@@ -959,7 +1065,7 @@ function build(rows,wt,cls,p,umax,tciTo,round){
 
 // controls
 const num=v=>{const r=Math.round(v*100)/100;return (r<0?'−':'')+Math.abs(r)};
-for(const g of ['p','w'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref"></div></div>`).join('');
+for(const g of ['p','w','h'])$('f-'+g).innerHTML=Object.entries(F).filter(([,f])=>f.g===g).map(([k,f])=>`<div class="f"><div class="fr"><label class="lab" for="${k}-n">${f.l}</label><input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}"><span class="u">${f.u}</span></div><input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l} slider"><div class="ref" id="${k}-ref"></div></div>`).join('');
 $('presets').innerHTML=Object.entries(PRE).map(([k,p])=>`<button class="chip" data-p="${k}">${p.n}</button>`).join('');
 $('f-mods').innerHTML=Object.entries(MF).map(([k,l])=>`<div class="f"><div class="fr"><label class="lab" for="m-${k}">${l}</label><input type="number" id="m-${k}-n" inputmode="decimal" min="0.25" max="4" step="0.05"><span class="u">×</span></div><input type="range" id="m-${k}" min="0.25" max="4" step="0.05" aria-label="${l} multiplier"></div>`).join('');
 for(const k of Object.keys(MF)){const r=$('m-'+k),n=$(`m-${k}-n`);
@@ -987,6 +1093,7 @@ onChip('eff','e',v=>{st.eff=v});
 // the moment they want it.
 $('band').addEventListener('click',()=>{st.band=!st.band;sched()});
 $('pump').addEventListener('click',()=>{st.pump=!st.pump;sched()});
+$('pmx').addEventListener('click',()=>{st.pmx=!st.pmx;sched()});
 $('pumpStep').addEventListener('input',()=>{st.pumpStep=+$('pumpStep').value;st.pump=true;sched()});
 $('copyLink').addEventListener('click',async()=>{
  const b=$('copyLink'),url=location.href.split('#')[0]+'#c='+caseParam();
@@ -1237,7 +1344,7 @@ function drawCtx(){if(!CH||!CH.cc)return;const c=CH,fin=c.cc.flatMap(r=>[r[1],r[
   lines:[{pts:c.cc.map(r=>[r[0],r[2]]),c:'var(--alk)',w:2,dash:'6 4'},{pts:c.cc.map(r=>[r[0],r[1]]),c:'var(--ink)',w:2.6}],
   dots:[{t:c.infDur,v:c.S.wake,c:'var(--ink)'},{t:c.infDur,v:c.S.half,c:'var(--alk)'}]})}
 const c_eff=c=>c.eff&&c.eff!=='none';
-const drawAll=()=>{drawMain();drawZ1();drawZ2();drawOthers();drawEff();drawDose();drawCtx();drawMets()};
+const drawAll=()=>{drawMain();drawZ1();drawZ2();drawOthers();drawEff();drawDose();drawCtx();drawMets();drawPM()};
 new ResizeObserver(drawAll).observe($('fm'));
 
 function firstBolusPeak(p,d){ // first local maximum of Ce within 20 min of the first bolus
@@ -1251,7 +1358,6 @@ const interp=(cc,D)=>{for(let i=1;i<cc.length;i++)if(cc[i][0]>=D){const [a,b]=[c
 
 // Concentrations inside the engine are in each drug's base unit (mg/L for propofol, so µg/mL already;
 // mg/L for the others, shown as ng/mL). Everything the reader sees is converted here, once.
-const CF=p=>p.cf||1;
 const Cpd=(p,x)=>cp(p,x)*CF(p),Ced=(p,x)=>ceOf(p,x)*CF(p);
 const scaleC=(p,c)=>c.map(q=>[q[0],q[1]*CF(p),q[2]*CF(p),q[3]]);
 const asBase=(p,lvl)=>typeof lvl==='function'?(t=>lvl(t)/CF(p)):lvl/CF(p);
@@ -1293,6 +1399,17 @@ function drawOthers(){if(!CH)return;
    hls:o.mac?[{v:o.mac,c:'var(--mute)',lab:'half the MAC of isoflurane'}]:[],
    lines:[{pts:o.ov.map(q=>[q[0],q[1]]),c:'var(--alk)',w:1.6},
     ...(o.ce?[{pts:o.ov.map(q=>[q[0],q[2]]),c:'var(--teal)',w:2.6}]:[])]})})}
+function drawPM(){if(!CH||!CH.PM||!$('fpm1'))return;const M=CH.PM,X=i=>i*M.g.h;
+ const pts=a=>a.map((v,i)=>[X(i),v]);
+ lineChart({fig:'fpm1',svg:'cPm1',x0:0,x1:CH.Tend,ymax:100,yl:'BIS',ml:48,
+  bands:M.bands,boluses:M.boluses,
+  ribbons:[{hi:pts(M.bisAdd),lo:pts(M.bisSyn),c:'var(--teal)',o:0.18}],
+  lines:[{pts:pts(M.bisAdd),c:'var(--teal)',w:1.4},{pts:pts(M.bisSyn),c:'var(--teal)',w:1.4},
+   {pts:pts(M.bisP),c:'var(--mute)',w:1.6,dash:'5 4'}]});
+ lineChart({fig:'fpm2',svg:'cPm2',x0:0,x1:CH.Tend,ymax:M.ym2,yl:'mmHg, beats/min',ml:48,
+  bands:M.bands,boluses:M.boluses,
+  hls:[{v:PMD.map.emax,c:'var(--mute)',lab:'baseline pressure'}],
+  lines:[{pts:pts(M.map),c:'var(--alk)',w:2.2},{pts:pts(M.hr),c:'var(--vio)',w:2.2}]})}
 function drawMets(){if(!CH)return;
  (CH.MET||[]).forEach((m,j)=>{if(!$('fmet'+j))return;
   lineChart({fig:'fmet'+j,svg:'cMet'+j,x0:0,x1:CH.Tend,ymax:m.ym,yl:m.meta.conc,ml:56,
@@ -1325,17 +1442,37 @@ function update(){
   :k==='remimaz'?remimazParams(q):k==='dex'?dexParams(q)
   :k==='ketamine'?ketParams(q,true):k==='esket'?ketParams(q,false)
   :k==='pir'?pirParams(q):k==='meth'?methParams(q):opioidParams(k,q);
- const paramsFor=k=>k==='propofol'?P[st.m]:k==='midaz'?midazParams(pt)
-  :k==='remimaz'?remimazParams(pt):k==='dex'?dexParams(pt)
-  :k==='ketamine'?ketParams(pt,true):k==='esket'?ketParams(pt,false)
-  :k==='pir'?pirParams(pt):k==='meth'?methParams(pt):opioidParams(k,pt);
- const DS=st.D.map((x,i)=>{const meta=DRUG[x.k],q=paramsFor(x.k);
+ const withMods=e=>e?{...pt,mods:mulMods(pt.mods,e)}:pt;
+ const paramsFor=(k,e)=>{const q=withMods(e);
+  return k==='propofol'?(e?pkParams(st.m,q):P[st.m]):k==='midaz'?midazParams(q)
+  :k==='remimaz'?remimazParams(q):k==='dex'?dexParams(q)
+  :k==='ketamine'?ketParams(q,true):k==='esket'?ketParams(q,false)
+  :k==='pir'?pirParams(q):k==='meth'?methParams(q):opioidParams(k,q)};
+ const mkDS=ex=>st.D.map((x,i)=>{const meta=DRUG[x.k],q=paramsFor(x.k,ex&&ex[x.k]);
   const mix=x.mix??meta.syr,round=st.pump?pumpRounder(meta.cls,mix,st.pumpStep):null;
   const dd=build(x.rows,st.wt,meta.cls,q,meta.umax,undefined,round);
   return {i,k:x.k,meta,p:q,d:dd,any:dd.total>0,mix,round}});
+ let DS=mkDS(null),PMI=null;
+ {const hM=pmxMods(PMX.mapOnProp,st.map-PMX.mapRef),hH=pmxMods(PMX.hrOnMdz,st.hr-PMX.hrRef);
+  const haemo=st.map!==Math.round(PMX.mapRef)||st.hr!==Math.round(PMX.hrRef);
+  const ip=DS.findIndex(x=>x.k==='propofol'&&x.any),im=DS.findIndex(x=>x.k==='midaz'&&x.any);
+  const pair=!!st.pmx&&ip>=0&&im>=0;
+  $('pmx').hidden=!(ip>=0&&im>=0);
+  if(pair||haemo){let cm=0,cp2=0,cmR=0,cpR=0;
+   for(let it=0;it<(pair?3:1);it++){
+    if(pair){const w=pmxWin(DS[ip].d,DS[im].d);
+     cmR=pmxMean(DS[im].p,DS[im].d,w);cpR=pmxMean(DS[ip].p,DS[ip].d,w);
+     cm=Math.min(PMXMAX.mdz,cmR);cp2=Math.min(PMXMAX.prop,cpR)*1000}
+    const ex={propofol:mulMods(hM,pmxMods(PMX.mdzOnProp,cm)),
+              midaz:mulMods(hH,pmxMods(PMX.propOnMdz,cp2))};
+    for(const m of MS)if(P[m])P[m]=pkParams(m,withMods(ex.propofol));
+    DS=mkDS(ex)}
+   if(pair)PMI={cm,cp:cp2/1000,cmR,cpR,held:cmR>PMXMAX.mdz||cpR>PMXMAX.prop,
+    pf:pmxMods(PMX.mdzOnProp,cm),mf:pmxMods(PMX.propOnMdz,cp2)}}}
  const M=DS.length?DS[mi]
   :{i:0,k:'propofol',meta:DRUG.propofol,p:P.eleveld,d:build([],st.wt,'prop',P.eleveld,200),any:false};
  const p=M.p,d=M.d,any=M.any;
+ const pmBoth=DS.some(x=>x.k==='propofol'&&x.any)&&DS.some(x=>x.k==='midaz'&&x.any);
  // the interaction models were fitted on propofol with an opioid on the MAC-reduction scale
  const macOp=DS.filter(x=>x.meta.slot==='O'&&OPI[x.k]&&x.any);
  const inter=prop&&macOp.length>0;
@@ -1404,6 +1541,13 @@ function update(){
  $('band').hidden=!IIV[mk];
  $('band').setAttribute('aria-pressed',String(!!st.band&&!!IIV[mk]));
  $('pump').setAttribute('aria-pressed',String(!!st.pump));
+ $('pmx').setAttribute('aria-pressed',String(!!st.pmx));
+ {const pc=v=>`${v<1?'−':'+'}${n0(Math.abs(v-1)*100)}%`;
+  $('pmxRef').textContent=!PMI?($('pmx').hidden?'':'Propofol and midazolam are being run as if neither touched the other.')
+   :`Across the dosing window midazolam averages ${n0(PMI.cmR)} ng/mL and propofol ${n2(PMI.cpR)} µg/mL.`
+   +(PMI.cpR>PMXMAX.prop?` Lichtenbelt only measured propofol to ${PMXMAX.prop} µg/mL, so what midazolam is told about it is held there rather than carried on past the data.`:'')
+   +(PMI.cmR>PMXMAX.mdz?` Vuyk only measured midazolam to ${PMXMAX.mdz} ng/mL, so what propofol is told about it is held there rather than carried on past the data.`:'')
+   +` Propofol's clearance ${pc(PMI.pf.cl)}, its fast distribution ${pc(PMI.pf.q2)}, its slow ${pc(PMI.pf.q3)}; midazolam's central volume ${pc(PMI.mf.v1)}, its clearance ${pc(PMI.mf.cl)}, its fast distribution ${pc(PMI.mf.q2)}.`}
  if($('pumpStep').value!==String(st.pumpStep))$('pumpStep').value=String(st.pumpStep);
  $('bandRef').textContent=IIV[mk]
   ?(st.band?IIV[mk].src:`${hd.n} has published between-patient variability; switch this on to draw it as a band around the curve.`)
@@ -1430,8 +1574,22 @@ function update(){
    wlo:pct(wakes,0.1),whi:pct(wakes,0.9),never:wakes.filter(v=>v==null).length};
   const top=band.hi.filter(q=>q[1]!=null).map(q=>q[1]);
   if(top.length)ym=Math.max(ym,niceMax(Math.max(...top)*1.08))}
+ // propofol with midazolam, on the surface fitted to the same volunteers
+ let PM=null;
+ {const xp=DS.find(x=>x.k==='propofol'&&x.any),xm=DS.find(x=>x.k==='midaz'&&x.any);
+  if(xp&&xm){const g=pmdGrid(xp.p,xp.d,xm.p,xm.d,Tend),E=PMD;
+   const bisAdd=pmdRun(E.bis,g,1),bisSyn=pmdRun(E.bis,g,E.bis.imax),bisP=pmdRun(E.bis,g,1,'p');
+   const mp=pmdRun(E.map,g,1),hrr=pmdRun(E.hr,g,1),co=pmdRun(E.co,g,1);
+   let j=0,jm=0,jc=0,hiP=0,hiM=0;
+   for(let i=1;i<=g.n;i++){if(bisSyn[i]<bisSyn[j])j=i;if(mp[i]<mp[jm])jm=i;if(co[i]<co[jc])jc=i;
+    if(g.cp[i]>hiP)hiP=g.cp[i];if(g.cm[i]>hiM)hiM=g.cm[i]}
+   PM={g,bisAdd,bisSyn,bisP,map:mp,hr:hrr,co,jm,jc,hiP,hiM,
+    mapLo:mp[jm],tMapLo:jm*g.h,coLo:co[jc],bandLo:bisSyn[j],bandHi:bisAdd[j],
+    bands:[...bandsOf(xp.d),...bandsOf(xm.d)],boluses:[...bolusesOf(xp.d),...bolusesOf(xm.d)],
+    ym2:niceMax(Math.max(E.map.emax,E.hr.emax,...mp,...hrr)*1.1),
+    t:j*g.h,cp:g.cp[j],cm:g.cm[j],mapNow:mp[j],hrNow:hrr[j],coNow:co[j]}}}
  CH={d,L,L0,Lof,dyn,crAt,S:s,Tend,ov,ov1,ov2,oth,ym,ym1,ym2,z1,z2a,z2b,onset,ever,eff,cc,Dmax,infDur,band,
-  OT,MET,lastLab,relLab,p,conc:hd.conc,prop,amtU:hd.amt};
+  OT,MET,PM,lastLab,relLab,p,conc:hd.conc,prop,amtU:hd.amt};
 
  // A drug that is cleared quickly sends nearly everything to the eliminated pile within minutes, and
  // that pile then owns the axis and squashes the compartments flat. When it would, leave it off.
@@ -1443,6 +1601,56 @@ function update(){
  $('others').innerHTML=OT.map((o,j)=>`<div><h2>${o.meta.n}</h2>`
   +`<div class="fig ef" id="fo${j}"><svg id="cO${j}" role="img" aria-label="${o.meta.n} concentration over time"></svg></div>`
   +`<div class="key" id="oKey${j}"></div><p class="note" id="oNote${j}"></p></div>`).join('');
+ $('pmw').innerHTML=!PM?'':'<h2>Propofol with midazolam</h2><p class="note" id="pmNote"></p>'
+  +'<div class="zooms"><div><h3>Sedation</h3><div class="fig sm" id="fpm1">'
+  +'<svg id="cPm1" role="img" aria-label="Predicted BIS over time"></svg></div></div>'
+  +'<div><h3>Pressure and heart rate</h3><div class="fig sm" id="fpm2">'
+  +'<svg id="cPm2" role="img" aria-label="Predicted arterial pressure and heart rate over time"></svg>'
+  +'</div></div></div><div class="key" id="pmKey"></div><p class="note" id="pmNote2"></p>';
+ if(PM){const E=PMD,opt=pmdOpt(),q=pmdQ(E.bis,PM.cp,PM.cm);
+  // the chapter's own in-range comparison, recomputed rather than copied: one BIS, three ways
+  const cpA=pmdSolo(E.bis,50,'p'),cmA=pmdSolo(E.bis,50,'m'),cmB=cpA*0+122.8,cpB=0.58;
+  const mapA=pmdSS(E.map,cpA,0,1),mapM=pmdSS(E.map,0,cmA,1),mapB=pmdSS(E.map,cpB,cmB,1);
+  const near=Math.abs(q-E.bis.qmax)<0.04;
+  const over=PM.hiP>2.6||PM.hiM>PMXMAX.mdz,lop=q<0.15||q>0.9;
+  $('pmNote').textContent='Olofsen and colleagues fitted one surface to the sedative and the '
+   +'haemodynamic effects of these two drugs in the same eight volunteers. It is chapter 6 of '
+   +'Lichtenbelt\u2019s Leiden thesis and was never published as a paper, so unlike everything else on '
+   +'this page it has not been refereed; it is here because nothing else measures both halves of the '
+   +'bargain in one experiment. Binding and unbinding rates carry the delay instead of an effect site, '
+   +'which is how midazolam gets a time course without anyone inventing the ke0 it has never been '
+   +'given. Propofol alone halves BIS at '+n2(pmdEC50(E.bis,'p'))+' \u00b5g/mL and midazolam alone at '
+   +n0(pmdEC50(E.bis,'m'))+' ng/mL, so midazolam is '
+   +n1(pmdEC50(E.bis,'p')*1000/pmdEC50(E.bis,'m'))+' times the more potent.';
+  $('pmKey').innerHTML='<span><i style="background:var(--teal)"></i>BIS, somewhere in the band</span>'
+   +'<span><i style="background:var(--mute)"></i>BIS from the propofol alone</span>'
+   +'<span><i style="background:var(--alk)"></i>pressure</span>'
+   +'<span><i style="background:var(--vio)"></i>heart rate</span>';
+  $('pmNote2').textContent='For pressure, pulse and cardiac output the authors could find no '
+   +'interaction at all: the two drugs simply add, so those two lines are the whole answer. Sedation is '
+   +'the opposite. The upper edge of the band is what the two would do if they merely added; the lower '
+   +'edge is the strongest interaction the chapter measured, which it only measured at one mixture. '
+   +'Here the deepest sedation is at '+tf(PM.t)+', with BIS between '+n0(PM.bandLo)+' and '+n0(PM.bandHi)
+   +'. The pressure bottoms out at '+n0(PM.mapLo)+' mmHg at '+tf(PM.tMapLo)+', from a baseline of '
+   +n1(E.map.emax)+', and cardiac output at '+n1(PM.coLo)+' L/min from '+n1(E.co.emax)+'. At that moment '
+   +'the mixture is Q = '+n2(q)+', against the '+n2(E.bis.qmax)+' where the interaction is strongest'
+   +(near?', so the lower edge is close to right here. '
+     :lop?', so almost all of the effect is the '+(q<0.5?'propofol':'midazolam')+'\u2019s. A drug cannot '
+       +'interact with one that is barely there, and the chapter\u2019s iso-effect curves run smoothly '
+       +'into both axes, so the answer here will be near the upper edge \u2014 how near is the part the '
+       +'chapter never prints. '
+     :', so the answer sits inside the band rather than on either edge. ')
+   +'The strongest mixture is '+n1(opt*1000)+' ng of propofol for every ng of midazolam, which is '
+   +n2(opt*1000*0.1)+' \u00b5g/mL of propofol with 100 ng/mL of midazolam. What that buys is the point '
+   +'of the whole chapter: BIS 50 needs '+n1(cpA)+' \u00b5g/mL of propofol alone, and the same model '
+   +'puts the pressure that follows at '+n0(mapA)+' mmHg; '+n0(cmA)+' ng/mL of midazolam alone brings it '
+   +'to '+n0(mapM)+'; the two together at '+n2(cpB)+' and '+n0(cmB)+' reach the same BIS at '+n0(mapB)
+   +' mmHg. The authors flag their own propofol-only arm as beyond what they measured. '
+   +(over?'So is this case: it reaches '+n2(PM.hiP)+' \u00b5g/mL and '+n0(PM.hiM)+' ng/mL, against the '
+     +'0 to 1.5 \u00b5g/mL and 0 to '+PMXMAX.mdz+' ng/mL the volunteers were held at, so the two charts '
+     +'above are an extrapolation for part of their length. ':'')
+   +'The pressure the surface predicts is not fed back into the kinetics above, because neither paper '
+   +'did that; the pressure and pulse in the patient box are inputs, and they are a different thing.';}
  $('metw').innerHTML=MET.map((m,j)=>`<div><h2>${m.k==='morphine'?'Morphine and its glucuronides':'Remimazolam and CNS 7054'}</h2>`
   +`<div class="fig ef" id="fmet${j}"><svg id="cMet${j}" role="img" aria-label="Metabolite concentrations over time"></svg></div>`
   +`<div class="key" id="metKey${j}"></div><p class="note" id="metNote${j}"></p></div>`).join('');
@@ -1543,7 +1751,9 @@ function update(){
    +`Its own ${o.ce?'Ce':'Cp'} is ${nOp(Ced(o.p,o.xs))} ng/mL when it stops and halves in ${tf(ohalf)}. When the ${hd.n.toLowerCase()} stops, at ${tf(s.T)}, it is ${nOp(o.ceEnd)} ng/mL${o.runsOn?' and still running':''}`
    +(o.mac&&prop?`: ${nOp(remiEq(o.k,o.ceEnd))} ng/mL of remifentanil on the MAC-reduction scale.`
      :o.k==='morphine'?'. Morphine has no place on the MAC-reduction scale used here and no published interaction surface with propofol, so it changes none of the other panels; what it brings is its metabolites, below.'
-     :o.meta.slot==='H'?'. Two sedatives at once is a real thing to do, but no response surface for this pair is in the models on this page, so their effects are shown side by side and never added.'
+     :o.meta.slot==='H'?(pmBoth&&(o.k==='midaz'||o.k==='propofol')
+       ?'. Propofol with midazolam is the one sedative pair this page has a surface for, in both directions: see the panel below.'
+       :'. Two sedatives at once is a real thing to do, but no response surface for this pair is in the models on this page, so their effects are shown side by side and never added.')
      :'. The interaction panels need propofol as the drug being followed.')});
  MET.forEach((m,j)=>{const q=m.p,xe=stateAt(q,m.d,Tend);
   $('metKey'+j).innerHTML=`<span><b style="border-color:var(--ink)"></b>${m.meta.n.toLowerCase()}, plasma</span>`
@@ -1578,7 +1788,10 @@ function update(){
  // warnings
  const w=[];
  const sedatives=DS.filter(x=>x.meta.slot==='H'&&x.any);
- if(sedatives.length>1)w.push(`${sedatives.map(x=>x.meta.n).join(' and ')} are running together. Their kinetics are independent and correct, but their effects are not added: propofol and the benzodiazepines are synergistic, and no response surface for the pair is among the models this page carries, so every effect curve here belongs to one drug alone and the real depth would be greater than any of them shows.`);
+ // propofol and midazolam are the one pair with a published surface, so they are not in that warning
+ const otherSed=sedatives.filter(x=>!(pmBoth&&(x.k==='propofol'||x.k==='midaz')));
+ if(sedatives.length>1&&otherSed.length>1)w.push(`${otherSed.map(x=>x.meta.n).join(' and ')} are running together. Their kinetics are independent and correct, but their effects are not added: the hypnotics are synergistic with each other, and the only pair this page carries a surface for is propofol with midazolam, so every effect curve here belongs to one drug alone and the real depth would be greater than any of them shows.`);
+ else if(sedatives.length>1&&otherSed.length===1)w.push(`${otherSed[0].meta.n} is running alongside propofol and midazolam. Those two are modelled on each other; this third one is not added to either, so its effect curve stands alone and the real depth is greater than any single curve shows.`);
  if(prop&&st.m==='schnider'&&bmi>(st.male?42:35))w.push(`A BMI of ${n0(bmi)} is past the limit at which pumps refuse the Schnider model (42 in men, 35 in women): James's lean body mass formula turns down at high weight. The page holds it at its peak.`);
  if(prop&&st.m==='schnider'&&(st.age<25||st.age>81))w.push("Schnider's volunteers were 25 to 81 years old; this is an extrapolation.");
  if(prop&&st.m==='marsh'&&bmi>35)w.push('Marsh scales every volume with total body weight; in obesity real concentrations are likely higher than shown.');
