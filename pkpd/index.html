@@ -71,6 +71,9 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--ink);height:28px}
 .dh button{font:inherit;font-size:12px;border:1px solid var(--rule);background:var(--bg);color:var(--mute);border-radius:8px;padding:3px 9px;min-height:28px;cursor:pointer}
 .dh button:hover{border-color:var(--accent);color:var(--ink)}
 .dh button.x:hover{border-color:var(--acid);color:var(--acid)}
+.drug .syr{margin:2px 0 6px}
+.drug .syr input{width:72px}
+#pumpStep{font:inherit;font-size:13px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:20px;padding:5px 8px}
 #caseBox summary{font-size:13px;font-weight:600;color:var(--mute)}
 .res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-gutter:stable;padding-right:12px}
 .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
@@ -137,7 +140,9 @@ footer a{color:inherit}
   <h3>Drugs</h3>
   <div class="chips sm" id="addDrug"></div>
   <div id="drugs"></div>
-  <div class="chips sm"><button class="chip" id="band">Show how much patients differ</button></div>
+  <div class="chips sm"><button class="chip" id="band">Show how much patients differ</button>
+   <button class="chip" id="pump">Round rates to a pump's steps</button>
+   <select id="pumpStep" aria-label="How finely the pump steps"><option value="0.01">0.01 mL/h</option><option value="0.1">0.1 mL/h</option><option value="1">1 mL/h</option></select></div>
   <div class="ref" id="bandRef"></div>
   <h3>Patient</h3>
   <div class="chips sm" id="sex"><button class="chip" data-s="m">Man</button><button class="chip" data-s="f">Woman</button></div>
@@ -212,6 +217,7 @@ footer a{color:inherit}
    <li>Schnider's clearance uses James's lean body mass, which turns down again at high weight; the page holds it at its peak (BMI 43 in men, 36 in women), as stanpumpR does. Pumps refuse the Schnider model above a BMI of 42 (men) or 35 (women). Marsh scales every volume with total weight, so in obesity real concentrations are likely higher than it shows.</li>
    <li><b>How much patients differ.</b> Every curve here is a population typical value, and the papers behind them also report how widely their own subjects scattered. <b>Show how much patients differ</b> draws forty virtual patients from exactly those numbers — the variance of each parameter's random effect, on the log scale — and shades the band holding eight of ten of them. For propofol that variability is large: Eleveld's coefficients of variation are 92% on the central volume, 55% on clearance and 101% on ke0, which is why the band is wider than most people expect and why the time to wake spans a factor of three rather than a few minutes. The band is drawn from a fixed seed, so the same case always draws the same forty patients and the shape does not shimmer as you change something else. A drug appears only if its own paper published the numbers: propofol, remimazolam, morphine, ketamine and esketamine do, midazolam and dexmedetomidine do not, and for those the page says so rather than inventing a spread. Only the parameters the page can vary are sampled — the volumes, the clearances and, where published, ke0 — so variability sitting on anything else, such as morphine's metabolite volumes, is not in the band. This is between-patient scatter within each model, which is a different thing from whether the model is right: for that, Eleveld's own prospective validation found a precision near 30% and a median bias of −27% in the elderly.</li>
    <li><b>Several drugs at once.</b> Every drug you add is solved on its own published model, and the kinetics are kept independent: nothing here lets one drug change another's volumes or clearances. That is an assumption, not a finding — propofol does raise midazolam concentrations somewhat by slowing its metabolism, and the page does not model it. What the drugs are allowed to do to each other is act on the same endpoint, and only where a model for the pair exists. Opioids running together are added on the concentration that halves the MAC of isoflurane and treated as one remifentanil equivalent, which assumes they are additive with each other; that is what the MAC-reduction literature supports, but it is an assumption rather than a fitted surface. Two sedatives together are <i>not</i> added: propofol and the benzodiazepines are genuinely synergistic, and no response surface for those pairs is among the models this page carries, so each effect curve belongs to one drug alone and the real depth would be greater than any of them shows. The page says so on screen whenever two sedatives are running. One drug at a time is the one being followed — it owns the summary strip, the main chart, the waking times and the effect panels — and the others are drawn beside it in their own units.</li>
+   <li><b>What a pump can actually deliver.</b> Every drug carries a syringe concentration, which you can change, and every infusion row says what it comes to in millilitres per hour — 6 mg/kg/h of propofol in a 70 kg adult is 42 mL/h of 1%, or 21 of 2%. <b>Round rates to a pump's steps</b> then restricts the pump to whole steps of 0.01, 0.1 or 1 mL/h. For a fixed-rate infusion that is a real constraint: remifentanil at 12 µg/kg/h wants 16.8 mL/h, and a pump stepping in whole millilitres gives 17, which is 850 µg/h instead of 840. For a target-controlled infusion it turns out to matter much less, and the reason is worth seeing: the rounding is applied inside the control loop, so the pump sees the concentration its own coarse step produced and corrects on the next one. Held at 3 µg/mL on a 1 mL/h grid, propofol stays within 0.003 µg/mL of target and the total delivered changes by 0.02%. Dexmedetomidine held at 1 ng/mL wanders by about 1% of target, because its rate is low enough for whole millilitres to be coarse. The honest summary is that a correcting pump absorbs its own rounding, and that is a better thing to know than a worry about it.</li>
    <li><b>Target-controlled infusion.</b> The pump is simulated rather than approximated. Aiming at the plasma, the rate that puts the concentration exactly on target at the end of each control step is solved from the same matrices the rest of the page uses, which is the scheme STANPUMP implements. Aiming at the effect site follows Shafer and Gregg: run as fast as the pump allows while the peak the effect site would reach if everything stopped now is still under the target, then hold the plasma there — which is why the plasma overshoots far above the target during induction and the effect site does not. The control step is 10 s for the first 20 minutes, then 1 minute, then 5, because a two-day run would otherwise compile to tens of thousands of segments for no gain in accuracy. The result is an ordinary list of infusion steps, so every chart and offset time downstream is blind to whether a person or a pump chose the rates. This is the arithmetic a pump does, not a pump: nothing here drives a device, and no pump's own rounding, priming or rate limits are modelled.</li>
    <li><b>Midazolam.</b> Kinetics from Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples, a plain three-compartment model with no covariates (V1 32.2, V2 53, V3 245 L; clearances 0.43, 0.56, 0.39 L/min), giving a terminal half-life of about 15 hours. No ke0 was published with it, and Somma's companion pharmacodynamic paper works on the plasma concentration and a term for the anaesthetic still wearing off, so the page draws plasma only and does not invent an effect site. Somma's abstract gives the concentration at which half of patients reach each Ramsay score (5.7, 71, 171, 260 and 659 ng/mL for 2 to 6) but not the slope, so those are drawn as thresholds and no probability is claimed. α-hydroxymidazolam, which accumulates in renal failure, was clinically insignificant in that population and is not modelled.</li>
    <li><b>Remimazolam.</b> Kinetics and the BIS model from Chen 2024: 55 healthy Chinese volunteers, weight by allometry around 60 kg, a three-compartment parent feeding a transit compartment and a two-compartment metabolite. CNS 7054 is inactive; it is drawn because it is renally cleared and about twenty times slower than its parent, which is the contrast with morphine's M6G. Two ke0 values are offered because two studies disagree by a factor of five: Chen fitted 1.38/min on venous samples, while Schüttler's arterial study gives an equilibration half-time of 2.7 min, or 0.257/min. The models disagree about offset as well — on Chen's parameters the plasma halves about 21 minutes after a four-hour infusion, where Schüttler simulated 6.8 minutes on his own, because Chen's steady-state volume is nearly twice as large. The BIS equation printed in Chen's paper multiplies IC<sub>50</sub><sup>γ</sup> by Ce<sup>γ</sup> in the denominator, which cannot be what was fitted; the ordinary sigmoid I<sub>max</sub> form is used, with baseline 92.5, I<sub>max</sub> 54.5, IC<sub>50</sub> 504 ng/mL and γ 1.44.</li>
@@ -473,6 +479,14 @@ const KET={V1:25.8,V2:115,CL:106.8/60,Q:126/60,nkV2:240,nkCL:59.9/60,nkQ:196.2/6
  rCL:0.115,rNkCL:0.269,rNkQ:0.221,rDhCL:0.493,rDhMTT:0.161,racDhMTT:0.20,racHnkQ:1.14,
  MW:237.73,ke0co:Math.LN2/2.28,ke0nk:Math.LN2/29.3};
 const KMOL=1000/KET.MW; // milligrams typed in, micromoles carried
+// The unit a syringe of each drug class is labelled in, and how many of the drug's own amount units
+// one millilitre of it holds.
+const SYRU={prop:'mg',benz:'mg',opi:'µg',mor:'mg',dex:'µg',ket:'mg'};
+const perMl=(cls,mix)=>cls==='ket'?mix*KMOL:mix;
+// amount per minute -> millilitres per hour, and back again on the pump's own grid
+const mlPerH=(rate,cls,mix)=>rate*60/Math.max(1e-9,perMl(cls,mix));
+const pumpRounder=(cls,mix,step)=>{const c=perMl(cls,mix);
+ return rate=>Math.round(rate*60/c/step)*step*c/60};
 function ketParams(pt,racemic){
  const v=pt.wt/70,c=v**0.75,m=pt.mods||NOMODS,n=20,A=[];
  for(let i=0;i<n;i++)A.push(new Array(n).fill(0));
@@ -655,7 +669,10 @@ function rates(p){ // the three disposition rate constants (1/min), fastest firs
 // reach if everything stopped now is still under the target, then hold the plasma at the target.
 // The result is an ordinary list of segments, so every chart and every offset time downstream is
 // unchanged by whether a human or a pump chose the rates.
-function tciSegs(p,back,tgt,mode,t0,t1,umax,dt){
+// A pump cannot deliver an arbitrary rate: it moves a syringe in whole steps of so many mL per hour.
+// round() below is that grid, applied inside the control loop rather than afterwards, because a real
+// pump also sees the concentration its own rounding produced and corrects on the next step.
+function tciSegs(p,back,tgt,mode,t0,t1,umax,dt,round){
  const T=tgt/(p.cf||1),out=[];let x=stateAt(p,back,t0),t=t0,guard=0;
  while(t<t1-1e-9&&guard++<40000){
   // Fine control while the target is being reached, coarser once it is only being held: a two-day
@@ -674,6 +691,7 @@ function tciSegs(p,back,tgt,mode,t0,t1,umax,dt){
    if(pk(umax)<=T)u=umax;
    else{let lo=0,hi=umax;for(let k=0;k<18;k++){const m=(lo+hi)/2;if(pk(m)<=T)lo=m;else hi=m}u=lo}}
   u=Math.max(0,Math.min(umax,u));
+  if(round)u=round(u);
   if(u>1e-12)out.push({a:t,b:t+h,r:u});
   x=adv(p,x,h,base+u);
   for(const b of back.bol)if(b.amt>0&&Math.abs(b.t-(t+h))<1e-9)x[0]+=b.amt;
@@ -784,31 +802,31 @@ const MAXROWS=8;
 // Every drug the page can run. slot H is the hypnotic, whose effect site drives the waking and effect
 // panels; slot O is the opioid, which is what the published interaction models were fitted on.
 const DRUG={
- propofol:{n:'Propofol',slot:'H',cls:'prop',conc:'µg/mL',amt:'mg',umax:200,
+ propofol:{n:'Propofol',slot:'H',cls:'prop',conc:'µg/mL',amt:'mg',syr:10,umax:200,
   b:{v:2,u:'mg/kg'},i:{r:6,u:'mg/kg/h'},tgt:{v:3,max:12,s:0.1,d:1}},
- midaz:{n:'Midazolam',slot:'H',cls:'benz',conc:'ng/mL',amt:'mg',umax:5,
+ midaz:{n:'Midazolam',slot:'H',cls:'benz',conc:'ng/mL',amt:'mg',syr:1,umax:5,
   b:{v:5,u:'mg'},i:{r:4,u:'mg/h'},tgt:{v:200,max:1500,s:10,d:0}},
- remimaz:{n:'Remimazolam',slot:'H',cls:'benz',conc:'ng/mL',amt:'mg',umax:40,
+ remimaz:{n:'Remimazolam',slot:'H',cls:'benz',conc:'ng/mL',amt:'mg',syr:1,umax:40,
   b:{v:7,u:'mg'},i:{r:60,u:'mg/h'},tgt:{v:600,max:3000,s:25,d:0}},
- remi:{n:'Remifentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',umax:200,
+ remi:{n:'Remifentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',syr:50,umax:200,
   b:{v:50,u:'µg'},i:{r:12,u:'µg/kg/h'},tgt:{v:4,max:30,s:0.5,d:1}},
- fent:{n:'Fentanyl',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',umax:50,
+ fent:{n:'Fentanyl',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',syr:50,umax:50,
   b:{v:100,u:'µg'},i:{r:1.5,u:'µg/kg/h'},tgt:{v:2,max:20,s:0.25,d:2}},
- suf:{n:'Sufentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',umax:10,
+ suf:{n:'Sufentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',syr:5,umax:10,
   b:{v:20,u:'µg'},i:{r:0.3,u:'µg/kg/h'},tgt:{v:0.3,max:3,s:0.05,d:2}},
- alf:{n:'Alfentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',umax:600,
+ alf:{n:'Alfentanil',slot:'O',cls:'opi',conc:'ng/mL',amt:'µg',syr:500,umax:600,
   b:{v:1000,u:'µg'},i:{r:30,u:'µg/kg/h'},tgt:{v:80,max:600,s:10,d:0}},
- morphine:{n:'Morphine',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',umax:2,first:'b',
+ morphine:{n:'Morphine',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',syr:1,umax:2,first:'b',
   b:{v:10,u:'mg'},i:{r:2,u:'mg/h'},tgt:{v:30,max:200,s:5,d:0}},
- dex:{n:'Dexmedetomidine',slot:'H',cls:'dex',conc:'ng/mL',amt:'µg',umax:20,
+ dex:{n:'Dexmedetomidine',slot:'H',cls:'dex',conc:'ng/mL',amt:'µg',syr:4,umax:20,
   b:{v:70,u:'µg'},i:{r:0.7,u:'µg/kg/h'},tgt:{v:1,max:10,s:0.1,d:2}},
- ketamine:{n:'Ketamine (racemic)',slot:'H',cls:'ket',conc:'nmol/mL',amt:'µmol',umax:60,
+ ketamine:{n:'Ketamine (racemic)',slot:'H',cls:'ket',conc:'nmol/mL',amt:'µmol',syr:10,umax:60,
   b:{v:0.5,u:'mg/kg'},i:{r:0.3,u:'mg/kg/h'},tgt:{v:1,max:10,s:0.1,d:2}},
- esket:{n:'Esketamine',slot:'H',cls:'ket',conc:'nmol/mL',amt:'µmol',umax:60,
+ esket:{n:'Esketamine',slot:'H',cls:'ket',conc:'nmol/mL',amt:'µmol',syr:5,umax:60,
   b:{v:0.25,u:'mg/kg'},i:{r:0.15,u:'mg/kg/h'},tgt:{v:0.5,max:10,s:0.1,d:2}},
- pir:{n:'Piritramide',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',umax:1,first:'b',
+ pir:{n:'Piritramide',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',syr:1.5,umax:1,first:'b',
   b:{v:15,u:'mg'},i:{r:2,u:'mg/h'},tgt:{v:30,max:200,s:5,d:0}},
- meth:{n:'Methadone',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',umax:1,first:'b',
+ meth:{n:'Methadone',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',syr:1,umax:1,first:'b',
   b:{v:10,u:'mg'},i:{r:1,u:'mg/h'},tgt:{v:60,max:400,s:10,d:0}}};
 const PIRSRC='Bouillon 1999: 29 surgical patients aged 21 to 82, each given a single bolus of 0.2 mg/kg and sampled for 48 h. Three compartments; age changes both peripheral volumes and clearance, and weight changes the fast intercompartmental clearance. Distributed widely and cleared slowly: the terminal half-life is over ten hours. No effect site was published, so plasma is what is drawn.';
 const METHSRC='Ward 2014: a three-compartment model pooled from four studies and standardised to 70 kg. It was fitted in neonates, infants and children, not adults — the authors found no maturation of clearance with age and report estimates close to published adult ones, which is the ground for using it here. Both metabolites are inactive and are not drawn. A comprehensive adult enantiomer model was published in 2025 but is paywalled; R-methadone carries the opioid effect and S the QT risk, and this racemate model separates neither.';
@@ -863,7 +881,7 @@ const PRE={
 const $=id=>document.getElementById(id);
 const clone=r=>JSON.parse(JSON.stringify(r));
 const st={pre:'induct',m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,eff:'bis',
- main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,band:false,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
+ main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,band:false,pump:false,pumpStep:0.1,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
 const NUMF=['t','v','a','d','b','r','dur','tgt'];
 const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||Number.isFinite(r[f]))
  &&(r.u===undefined||typeof r.u==='string')&&(r.e===undefined||r.e==='d'||r.e==='b')
@@ -873,7 +891,8 @@ const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||N
 function applySaved(s){
  if(!s||typeof s!=='object')return false;
  for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
- if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band'])if(typeof s[k]==='boolean')st[k]=s[k];
+ if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band','pump'])if(typeof s[k]==='boolean')st[k]=s[k];
+ if([0.01,0.1,1].includes(s.pumpStep))st.pumpStep=s.pumpStep;
  if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;
  if(['bis','resp','tol','moaa','haemo'].includes(s.eff))st.eff=s.eff;
  if(s.rmKe0===1.38||s.rmKe0===0.257)st.rmKe0=s.rmKe0;
@@ -888,6 +907,7 @@ function applySaved(s){
   const okUnit=(cls,r)=>r.k==='t'||(r.k==='b'?!!UNI[cls].b[r.u]:!!UNI[cls].r[r.u]);
   const D=s.D.filter(x=>x&&DRUG[x.k]&&Array.isArray(x.rows)&&!seen.has(x.k)&&seen.add(x.k))
    .slice(0,6).map(x=>({k:x.k,
+    mix:Number.isFinite(x.mix)&&x.mix>0?Math.min(10000,x.mix):undefined,
     rows:x.rows.filter(r=>okRow(r)&&okUnit(DRUG[x.k].cls,r)).slice(0,MAXROWS).map(clone)}));
   if(D.length)st.D=D}
  if(typeof s.main==='string'&&st.D.some(x=>x.k===s.main))st.main=s.main;
@@ -901,14 +921,14 @@ const unb64u=s=>{const x=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
  const b=new Uint8Array(x.length);for(let i=0;i<x.length;i++)b[i]=x.charCodeAt(i);
  return new TextDecoder().decode(b)};
 const SHDEF={m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,
- eff:'bis',scr:75,alb:40,ffm:0,band:false};
+ eff:'bis',scr:75,alb:40,ffm:0,band:false,pump:false,pumpStep:0.1};
 function caseParam(){
  const o={};
  for(const k of Object.keys(SHDEF))if(st[k]!==SHDEF[k])o[k]=st[k];
  for(const k of ['age','wt','ht','main'])o[k]=st[k];
  if(!st.auto)o.wake=st.wake;
  if(Object.keys(NOMODS).some(k=>st.mods[k]!==1))o.mods=st.mods;
- o.D=st.D.map(x=>({k:x.k,rows:x.rows}));
+ o.D=st.D.map(x=>({k:x.k,rows:x.rows,...(x.mix!==undefined?{mix:x.mix}:{})}));
  return b64u(JSON.stringify(o))}
 try{const h=location.hash.match(/[#&]c=([A-Za-z0-9\-_]+)/);
  if(h){const s=JSON.parse(unb64u(h[1]));if(applySaved(s))st.pre='custom'}}catch(e){}
@@ -917,7 +937,7 @@ const save=()=>{try{localStorage.setItem('pkpd-1',JSON.stringify(st))}catch(e){}
 // Rows become a regimen. Boluses with an injection time become short infusions, which is what they are;
 // a target-controlled row is compiled last, against everything already given by hand, so the pump sees
 // the drug those doses have already put in the patient.
-function build(rows,wt,cls,p,umax,tciTo){
+function build(rows,wt,cls,p,umax,tciTo,round){
  const bol=[],segs=[];let inf=null,infSegs=null,nb=0,ni=0,nt=0;
  const put=g=>{segs.push(g);if(!inf||g.b>inf.b||(g.b===inf.b&&g.b-g.a>inf.b-inf.a)){inf=g;infSegs=null}};
  for(const r of rows){
@@ -925,10 +945,11 @@ function build(rows,wt,cls,p,umax,tciTo){
    if(amt>0){nb++;const dur=(r.dur||0)/60;
     if(dur>0)segs.push({a:r.t,b:r.t+dur,r:amt/dur,bolus:true});else bol.push({t:r.t,amt})}}
   else if(r.k==='i'){const f=UNI[cls].r[r.u];if(!f)continue;
-   const rate=f(r.r,wt),len=rowLen(r);if(rate>0&&len>0){ni++;put({a:r.a,b:r.a+len,r:rate})}}}
+   let rate=f(r.r,wt);const len=rowLen(r);if(round)rate=round(rate);
+   if(rate>0&&len>0){ni++;put({a:r.a,b:r.a+len,r:rate})}}}
  for(const r of rows.filter(q=>q.k==='t'&&q.tgt>0&&rowLen(q)>0).sort((a,b)=>a.a-b.a)){
   nt++;const end=r.a+rowLen(r),to=Math.max(end,tciTo||end);
-  const add=tciSegs(p,{bol,segs:segs.slice()},r.tgt,r.mo,r.a,to,umax,1/6);
+  const add=tciSegs(p,{bol,segs:segs.slice()},r.tgt,r.mo,r.a,to,umax,1/6,round);
   const live=add.filter(g=>g.a<end-1e-9).map(g=>({...g,b:Math.min(g.b,end),tci:true}));
   for(const g of live)segs.push(g);
   if(live.length&&(!inf||end>inf.b)){inf={a:r.a,b:end,r:live[live.length-1].r,tci:true};
@@ -965,6 +986,8 @@ onChip('eff','e',v=>{st.eff=v});
 // repeated history writes, and a URL that churns under the reader is worse than one that is correct
 // the moment they want it.
 $('band').addEventListener('click',()=>{st.band=!st.band;sched()});
+$('pump').addEventListener('click',()=>{st.pump=!st.pump;sched()});
+$('pumpStep').addEventListener('input',()=>{st.pumpStep=+$('pumpStep').value;st.pump=true;sched()});
 $('copyLink').addEventListener('click',async()=>{
  const b=$('copyLink'),url=location.href.split('#')[0]+'#c='+caseParam();
  try{history.replaceState(null,'','#c='+caseParam())}catch(e){}
@@ -1022,7 +1045,11 @@ function drugHtml(di){
   +`<div class="dh"><b>${dr.n}</b>${isMain?'<span class="tag">followed below</span>':''}`
   +`<span class="sp">${isMain?'':`<button data-main="${di}">follow this one</button>`}`
   +`<button class="x" data-rmd="${di}" aria-label="Remove ${dr.n}" title="Remove">×</button></span></div>`
-  +opts+`<div class="ref">${srcOf(x.k)}</div>`
+  +opts
+  +`<div class="rg syr"><span class="ru">syringe</span>`
+  +`<input type="number" data-syr="${di}" inputmode="decimal" min="0.01" max="10000" step="${dr.syr<2?0.5:dr.syr<20?1:10}" value="${x.mix??dr.syr}" aria-label="Syringe concentration">`
+  +`<span class="ru">${SYRU[dr.cls]}/mL</span></div>`
+  +`<div class="ref">${srcOf(x.k)}</div>`
   +`<div class="rows">${x.rows.length?x.rows.map((r,i)=>rowHtml(di,i,r)).join(''):'<div class="empty">No doses yet: add a bolus, an infusion step or a target.</div>'}</div>`
   +`<div class="chips sm"><button class="chip" data-add="${di}:b">+ bolus</button><button class="chip" data-add="${di}:i">+ infusion step</button><button class="chip" data-add="${di}:t">+ target (TCI)</button></div></div>`}
 function drawDrugs(){
@@ -1054,7 +1081,10 @@ $('drugs').addEventListener('click',e=>{
    :{k:'t',a:t,e:'d',d:60,tgt:dr.tgt.v,mo:'ce'});
   st.pre='custom';drawDrugs()}});
 $('drugs').addEventListener('input',e=>{
- const n=e.target,di=n.dataset.di;if(di===undefined)return;
+ const n=e.target;
+ if(n.dataset.syr!==undefined){const i=+n.dataset.syr,v=parseFloat(n.value);
+  if(Number.isFinite(v)&&v>0&&v<=10000){st.D[i].mix=v;st.pre='custom';sched()}return}
+ const di=n.dataset.di;if(di===undefined)return;
  const x=st.D[+di];if(!x)return;const i=+n.dataset.i,f=n.dataset.f,row=x.rows[i];if(!row)return;
  if(n.tagName==='SELECT'){
   if(f==='u'){ // keep the dose the same when the unit changes
@@ -1300,8 +1330,9 @@ function update(){
   :k==='ketamine'?ketParams(pt,true):k==='esket'?ketParams(pt,false)
   :k==='pir'?pirParams(pt):k==='meth'?methParams(pt):opioidParams(k,pt);
  const DS=st.D.map((x,i)=>{const meta=DRUG[x.k],q=paramsFor(x.k);
-  const dd=build(x.rows,st.wt,meta.cls,q,meta.umax);
-  return {i,k:x.k,meta,p:q,d:dd,any:dd.total>0}});
+  const mix=x.mix??meta.syr,round=st.pump?pumpRounder(meta.cls,mix,st.pumpStep):null;
+  const dd=build(x.rows,st.wt,meta.cls,q,meta.umax,undefined,round);
+  return {i,k:x.k,meta,p:q,d:dd,any:dd.total>0,mix,round}});
  const M=DS.length?DS[mi]
   :{i:0,k:'propofol',meta:DRUG.propofol,p:P.eleveld,d:build([],st.wt,'prop',P.eleveld,200),any:false};
  const p=M.p,d=M.d,any=M.any;
@@ -1365,13 +1396,15 @@ function update(){
  if(d.inf){infDur=d.inf.b-d.inf.a;Dmax=Math.min(4320,niceUp(Math.max(240,1.5*infDur)));
   let iSegs=d.infSegs;
   if(d.inf.tci&&st.D.length){const r=st.D[mi].rows.find(q=>q.k==='t'&&Math.abs(q.a-d.inf.a)<1e-9);
-   if(r)iSegs=build(st.D[mi].rows,st.wt,hd.cls,p,hd.umax,d.inf.a+Dmax).infSegs}
+   if(r)iSegs=build(st.D[mi].rows,st.wt,hd.cls,p,hd.umax,d.inf.a+Dmax,M.round).infSegs}
   cc=contextCurve(p,d,d.inf,asBase(p,Lof),Dmax,36,1440,iSegs)}
  // A band of virtual patients, drawn from the variability the drug's own paper reported. The seed is
  // fixed so the same case always draws the same patients.
  let band=null;
  $('band').hidden=!IIV[mk];
  $('band').setAttribute('aria-pressed',String(!!st.band&&!!IIV[mk]));
+ $('pump').setAttribute('aria-pressed',String(!!st.pump));
+ if($('pumpStep').value!==String(st.pumpStep))$('pumpStep').value=String(st.pumpStep);
  $('bandRef').textContent=IIV[mk]
   ?(st.band?IIV[mk].src:`${hd.n} has published between-patient variability; switch this on to draw it as a band around the curve.`)
   :`No between-patient variability is carried for ${hd.n.toLowerCase()}: its paper did not report it, and the page will not invent a spread it cannot cite.`;
@@ -1381,7 +1414,7 @@ function update(){
   const rows=[],wakes=[];
   for(let k=0;k<N;k++){
    const q=paramsFor2(mk,{...pt,mods:sampleMods(mk,st.mods,r)});
-   const dd=build(st.D[mi].rows,st.wt,hd.cls,q,hd.umax);
+   const dd=build(st.D[mi].rows,st.wt,hd.cls,q,hd.umax,undefined,M.round);
    let x=stateAt(q,dd,0);const vals=[Ced(q,x)];
    for(let i=1;i<ts.length;i++){x=span(q,dd,x,ts[i-1],ts[i]);vals.push(Ced(q,x))}
    rows.push(vals);
@@ -1437,10 +1470,20 @@ function update(){
   x.rows.forEach((r,i)=>{const el=$(`rr-${di}-${i}`);if(!el)return;
    if(r.k==='b'){const f=UNI[cls].b[r.u];if(!f)return;const amt=f(r.v,st.wt);
     el.textContent=amt>0?`${nOp(amt)} ${au} in all${cls==='prop'?`, ${n1(amt/10)} mL of 1%`:''}${r.dur>0?`, pushed over ${n0(r.dur)} s`:', at once'}.`:'Off.'}
-   else if(r.k==='i'){const f=UNI[cls].r[r.u];if(!f)return;const rate=f(r.r,st.wt),len=rowLen(r);
-    el.textContent=rate>0&&len>0?`${nOp(rate*60)} ${au}/h${cls==='prop'?`, ${n0(rate*1000/st.wt)} µg/kg/min`:''}; ${nOp(rate*len)} ${au} in all, from minute ${n0(r.a)} to ${n0(rowEnd(r))}.`:'Off.'}
-   else{const len=rowLen(r);
-    el.textContent=r.tgt>0&&len>0?`The pump is simulated: it works out its own rates to hold ${r.mo==='ce'?'the effect site':'the plasma'} at ${r.tgt} ${dr.conc} from minute ${n0(r.a)} to ${n0(rowEnd(r))}.`:'Off.'}})});
+   else if(r.k==='i'){const f=UNI[cls].r[r.u];if(!f)return;let rate=f(r.r,st.wt);const len=rowLen(r);
+    const ds=DS.find(y=>y.i===di),mix=ds?ds.mix:dr.syr;
+    const asked=mlPerH(rate,cls,mix);if(ds&&ds.round)rate=ds.round(rate);
+    const given2=mlPerH(rate,cls,mix);
+    el.textContent=rate>0&&len>0?`${nOp(rate*60)} ${au}/h${cls==='prop'?`, ${n0(rate*1000/st.wt)} µg/kg/min`:''}; ${nOp(rate*len)} ${au} in all, from minute ${n0(r.a)} to ${n0(rowEnd(r))}. `
+     +(ds&&ds.round&&Math.abs(given2-asked)>1e-9
+       ?`The pump can only run ${n2(given2)} mL/h, not the ${n2(asked)} this asks for.`
+       :`That is ${n2(given2)} mL/h.`):'Off.'}
+   else{const len=rowLen(r),ds=DS.find(y=>y.i===di),mix=ds?ds.mix:dr.syr;
+    let span='';
+    if(ds){const segs=ds.d.segs.filter(g=>g.tci&&g.a>=r.a-1e-9&&g.a<rowEnd(r)-1e-9&&g.r>0);
+     if(segs.length){const ml=segs.map(g=>mlPerH(g.r,cls,mix));
+      span=` It runs between ${n2(Math.min(...ml))} and ${n2(Math.max(...ml))} mL/h.`}}
+    el.textContent=r.tgt>0&&len>0?`The pump is simulated: it works out its own rates to hold ${r.mo==='ce'?'the effect site':'the plasma'} at ${r.tgt} ${dr.conc} from minute ${n0(r.a)} to ${n0(rowEnd(r))}.`+span:'Off.'}})});
 
  // strip and verdict
  const U=hd.conc,after=multi||!any?'after the last dose':'after the bolus',off=multi?0:s.T;
