@@ -133,6 +133,7 @@ footer a{color:inherit}
   <details class="about" id="caseBox"><summary>Load a case…</summary>
    <div class="chips" id="presets"></div>
   </details>
+  <div class="chips sm"><button class="chip" id="copyLink">Copy a link to this case</button></div>
   <h3>Drugs</h3>
   <div class="chips sm" id="addDrug"></div>
   <div id="drugs"></div>
@@ -724,10 +725,14 @@ const NUMF=['t','v','a','d','b','r','dur','tgt'];
 const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||Number.isFinite(r[f]))
  &&(r.u===undefined||typeof r.u==='string')&&(r.e===undefined||r.e==='d'||r.e==='b')
  &&(r.mo===undefined||r.mo==='cp'||r.mo==='ce');
-try{const s=JSON.parse(localStorage.getItem('pkpd-1')||'null');if(s&&typeof s==='object'){
+// Restoring a saved or shared case. Everything is checked on the way in: a link is just text, and
+// someone else wrote it, so nothing here is trusted enough to put on screen without validating first.
+function applySaved(s){
+ if(!s||typeof s!=='object')return false;
  for(const k of Object.keys(F)){const f=F[k];if(Number.isFinite(s[k]))st[k]=Math.min(f.max,Math.max(f.min,s[k]))}
  if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj'])if(typeof s[k]==='boolean')st[k]=s[k];
- if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;if(['bis','resp','tol'].includes(s.eff))st.eff=s.eff;
+ if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;
+ if(['bis','resp','tol','moaa','haemo'].includes(s.eff))st.eff=s.eff;
  if(s.rmKe0===1.38||s.rmKe0===0.257)st.rmKe0=s.rmKe0;
  if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;
  if(Number.isFinite(s.wake))st.wake=s.wake;
@@ -735,10 +740,35 @@ try{const s=JSON.parse(localStorage.getItem('pkpd-1')||'null');if(s&&typeof s===
  if(s.mods&&typeof s.mods==='object')for(const k of Object.keys(NOMODS))
   if(Number.isFinite(s.mods[k]))st.mods[k]=Math.min(4,Math.max(0.25,s.mods[k]));
  if(Array.isArray(s.D)){const seen=new Set();
+  // the unit has to be one this drug is actually written in, or the row is dropped rather than
+  // silently ignored later
+  const okUnit=(cls,r)=>r.k==='t'||(r.k==='b'?!!UNI[cls].b[r.u]:!!UNI[cls].r[r.u]);
   const D=s.D.filter(x=>x&&DRUG[x.k]&&Array.isArray(x.rows)&&!seen.has(x.k)&&seen.add(x.k))
-   .slice(0,6).map(x=>({k:x.k,rows:x.rows.filter(okRow).slice(0,MAXROWS).map(clone)}));
+   .slice(0,6).map(x=>({k:x.k,
+    rows:x.rows.filter(r=>okRow(r)&&okUnit(DRUG[x.k].cls,r)).slice(0,MAXROWS).map(clone)}));
   if(D.length)st.D=D}
- if(typeof s.main==='string'&&st.D.some(x=>x.k===s.main))st.main=s.main;}}catch(e){}
+ if(typeof s.main==='string'&&st.D.some(x=>x.k===s.main))st.main=s.main;
+ return true}
+try{applySaved(JSON.parse(localStorage.getItem('pkpd-1')||'null'))}catch(e){}
+// A case in the address bar, so one can be handed to someone else. Only what differs from the
+// defaults is written down, which keeps an ordinary case to a few hundred characters.
+const b64u=s=>{const b=new TextEncoder().encode(s);let x='';for(const c of b)x+=String.fromCharCode(c);
+ return btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=s=>{const x=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+ const b=new Uint8Array(x.length);for(let i=0;i<x.length;i++)b[i]=x.charCodeAt(i);
+ return new TextDecoder().decode(b)};
+const SHDEF={m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,
+ eff:'bis',scr:75,alb:40,ffm:0};
+function caseParam(){
+ const o={};
+ for(const k of Object.keys(SHDEF))if(st[k]!==SHDEF[k])o[k]=st[k];
+ for(const k of ['age','wt','ht','main'])o[k]=st[k];
+ if(!st.auto)o.wake=st.wake;
+ if(Object.keys(NOMODS).some(k=>st.mods[k]!==1))o.mods=st.mods;
+ o.D=st.D.map(x=>({k:x.k,rows:x.rows}));
+ return b64u(JSON.stringify(o))}
+try{const h=location.hash.match(/[#&]c=([A-Za-z0-9\-_]+)/);
+ if(h){const s=JSON.parse(unb64u(h[1]));if(applySaved(s))st.pre='custom'}}catch(e){}
 const save=()=>{try{localStorage.setItem('pkpd-1',JSON.stringify(st))}catch(e){}};
 
 // Rows become a regimen. Boluses with an injection time become short infusions, which is what they are;
@@ -788,6 +818,18 @@ onChip('presets','p',k=>{const p=PRE[k];st.pre=k;Object.assign(st,p.v);st.m=p.m;
  $('caseBox').open=false});
 onChip('sex','s',v=>{st.male=v==='m';st.pre='custom'});
 onChip('eff','e',v=>{st.eff=v});
+// The address bar is written only when a link is asked for, not on every change: browsers throttle
+// repeated history writes, and a URL that churns under the reader is worse than one that is correct
+// the moment they want it.
+$('copyLink').addEventListener('click',async()=>{
+ const b=$('copyLink'),url=location.href.split('#')[0]+'#c='+caseParam();
+ try{history.replaceState(null,'','#c='+caseParam())}catch(e){}
+ let ok=false;
+ try{await navigator.clipboard.writeText(url);ok=true}
+ catch(e){try{const t=document.createElement('textarea');t.value=url;t.style.position='fixed';t.style.opacity='0';
+  document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e2){}}
+ b.textContent=ok?'Link copied':'Press Ctrl+C: the link is in the address bar';
+ setTimeout(()=>{b.textContent='Copy a link to this case'},2600)});
 $('auto').addEventListener('click',()=>{st.auto=true;sched()});
 $('opAdj').addEventListener('click',()=>{st.opAdj=!st.opAdj;sched()});
 
@@ -1066,7 +1108,8 @@ function update(){
    const r=$('wake-r'),n=$('wake-n');for(const el of [r,n]){el.min=w.min;el.max=w.max;el.step=w.s}
    n.previousElementSibling.textContent=HPc.wakeLab;n.nextElementSibling.textContent=hd.conc;
    st.wake=Math.min(w.max,Math.max(w.min,st.wake))}}
- if(st.auto)st.wake=Math.min(F.wake.max,Math.max(F.wake.min,HPc.def(st.age)));
+ if(st.auto)st.wake=HPc.def(st.age);
+ st.wake=Math.min(F.wake.max,Math.max(F.wake.min,st.wake)); // also catches a level arriving in a link
  save();sync('wake');syncMods();
  const press=(id,attr,val)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset[attr]===val))};
  press('presets','p',st.pre);press('sex','s',st.male?'m':'f');
