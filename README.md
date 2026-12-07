@@ -15,7 +15,7 @@ Single-file interactive pages for intensive care teaching and practice, served w
 | [Pressure–volume loops](https://tadsz.github.io/tools/pv-loop/) | `pv-loop/` |
 | [Intracranial pressure and volume](https://tadsz.github.io/tools/icp/) | `icp/` |
 | [CRRT dose and kinetic eGFR](https://tadsz.github.io/tools/kidney/) | `kidney/` |
-| [Sedative and opioid dosing](https://tadsz.github.io/tools/propofol/) | `propofol/` |
+| [Sedative and opioid dosing](https://tadsz.github.io/tools/pkpd/) | `pkpd/` |
 | [Evidence and statistics](https://tadsz.github.io/tools/stats/) | `stats/` |
 
 ## Adding a page
@@ -90,7 +90,9 @@ CRRT effluent dose corrected for predilution and downtime, filtration fraction a
 
 Any schedule of a sedative and an opioid, through published population models, solved exactly with the matrix exponential rather than stepped. A dose row is a bolus (with its own injection time, so 200 mg over 10 s is the short infusion it really is), an infusion step (in whatever unit the pump is set in — mg/kg/h, mg/h, µg/kg/min, µg/h, ng/kg/min — running for a length or until a timestamp), or a target handed to a simulated target-controlled pump. Overlapping steps add, so stepped and tapered schemes can be built as they are given. Every drug is one linear system `dx/dt = Ax + bu`, which is what lets a three-compartment drug and a drug with two metabolites share a solver.
 
-Sedatives: propofol on three models, midazolam, remimazolam. Opioids: remifentanil, fentanyl, sufentanil, alfentanil, morphine. Patient factors: age, weight, height, sex, the fat-free and lean body masses the models compute (with an override), creatinine as eGFR, and albumin.
+Up to six drugs run at once, each with its own schedule and its own model, because that is how they are actually given — midazolam for a day, then propofol, with morphine throughout. One is the drug the page follows in detail; the rest are drawn beside it. Sedatives: propofol on three models, midazolam, remimazolam. Opioids: remifentanil, fentanyl, sufentanil, alfentanil, morphine. Patient factors: age, weight, height, sex, the fat-free and lean body masses the models compute (with an override), creatinine as eGFR, and albumin.
+
+Kinetics stay independent between drugs, which the page states as an assumption rather than a finding. Opioids are added to each other on the MAC-reduction scale; two sedatives are never added, because the response surface for those pairs is not among the models here and propofol with a benzodiazepine is synergistic. Every effect curve belongs to one drug alone, and the page says so on screen whenever that matters.
 
 Propofol: Eleveld (Br J Anaesth 2018, <https://doi.org/10.1016/j.bja.2018.01.018>, with its corrigendum, <https://doi.org/10.1016/j.bja.2018.05.045>), with or without an opioid; Schnider (Anesthesiology 1998, <https://doi.org/10.1097/00000542-199805000-00006>, and 1999, <https://doi.org/10.1097/00000542-199906000-00003>); Marsh (Br J Anaesth 1991, <https://doi.org/10.1093/bja/67.1.41>) with ke0 1.21/min (Struys et al., Anesthesiology 2000, <https://doi.org/10.1097/00000542-200002000-00021>) or the Diprifusor's 0.26/min.
 
