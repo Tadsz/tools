@@ -1417,7 +1417,11 @@ function drawEff(){if(!CH||!c_eff(CH))return;const c=CH,age=st.age,eff=c.eff;
    lines:[{pts:c.ov.map((q,i)=>[q[0],dS[i]]),c:'var(--vio)',w:2.4},
     {pts:c.ov.map((q,i)=>[q[0],dR[i]]),c:'var(--alk)',w:2}]})}
  else if(eff==='haemo'){const x=c.ov.map(q=>q[3]);
-  lineChart({...base,ymax:niceMax(Math.max(dexMapBase(age)*1.5,70)),yl:'mm Hg / beats per min',
+  // scale to what is actually drawn: a fixed 1.5x of baseline left half the chart empty
+  const mapV=c.ov.map((q,i)=>dexMap(x[i][c.p.iLo],x[i][c.p.iHi],age)),
+   hrV=c.ov.map((q,i)=>dexHr(x[i][c.p.iHr]));
+  lineChart({...base,ymax:niceMax(Math.max(dexMapBase(age),DPD.hrBase,...mapV,...hrV)*1.12),
+   yl:'mm Hg / beats per min',
    hls:[{v:dexMapBase(age),c:'var(--mute)',lab:'baseline MAP '+n0(dexMapBase(age))},
     {v:DPD.hrBase,c:'var(--mute)',lab:'baseline heart rate '+n0(DPD.hrBase)}],
    lines:[{pts:c.ov.map((q,i)=>[q[0],dexMap(x[i][c.p.iLo],x[i][c.p.iHi],age)]),c:'var(--acid)',w:2.4},
