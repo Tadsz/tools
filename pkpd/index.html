@@ -128,7 +128,7 @@ footer a{color:inherit}
  <header>
   <a class="home" href="../">← All tools</a>
   <h1>Sedative and opioid dosing</h1>
-  <p>A bolus reaches the blood at once but the brain only minutes later; every top-up and every infusion step adds to what is already in muscle and fat; and when the last dose is in, the effect-site concentration lags for a moment, then falls at a pace set by how much went before. Run as many drugs at once as you are actually giving — propofol, midazolam, remimazolam, dexmedetomidine, ketamine and esketamine, four synthetic opioids, morphine, piritramide and methadone, each on its own published model — and give each of them any schedule: boluses with their own injection times, infusion steps in whatever units the pump is set in, or a target handed to a simulated target-controlled pump. Pick one to follow in detail; the rest are drawn alongside it. Morphine brings its two glucuronides, whose clearance follows kidney function and albumin. A teaching aid: real patients scatter widely around these population curves.</p>
+  <p>A bolus reaches the blood at once but the brain only minutes later; every top-up and every infusion step adds to what is already in muscle and fat; and when the last dose is in, the effect-site concentration lags for a moment, then falls at a pace set by how much went before. Run as many drugs at once as you are actually giving — propofol, midazolam, remimazolam, dexmedetomidine, ketamine and esketamine, four synthetic opioids, morphine, piritramide and methadone as its two enantiomers, each on its own published model — and give each of them any schedule: boluses with their own injection times, infusion steps in whatever units the pump is set in, or a target handed to a simulated target-controlled pump. Pick one to follow in detail; the rest are drawn alongside it. Morphine brings its two glucuronides, whose clearance follows kidney function and albumin. A teaching aid: real patients scatter widely around these population curves.</p>
  </header>
 
  <section class="ctl" aria-label="Inputs">
@@ -178,7 +178,7 @@ footer a{color:inherit}
   <div id="pmw"></div>
 
   <h2>Effect</h2>
-  <div class="chips sm" id="eff"><button class="chip" data-e="bis">BIS</button><button class="chip" data-e="resp">No response to voice</button><button class="chip" data-e="tol">Tolerates laryngoscopy</button><button class="chip" data-e="moaa">Sedation score</button><button class="chip" data-e="haemo">Pressure and heart rate</button><button class="chip" data-e="co">Cardiac output</button></div>
+  <div class="chips sm" id="eff"><button class="chip" data-e="bis">BIS</button><button class="chip" data-e="resp">No response to voice</button><button class="chip" data-e="tol">Tolerates laryngoscopy</button><button class="chip" data-e="moaa">Sedation score</button><button class="chip" data-e="haemo">Pressure and heart rate</button><button class="chip" data-e="co">Cardiac output</button><button class="chip" data-e="qt">QT interval</button></div>
   <div class="fig ef" id="fe"><svg id="cEff" role="img" aria-label="Predicted effect over time"></svg></div>
   <p class="note" id="effNote"></p>
 
@@ -227,7 +227,9 @@ footer a{color:inherit}
    <li><b>Target-controlled infusion.</b> The pump is simulated rather than approximated. Aiming at the plasma, the rate that puts the concentration exactly on target at the end of each control step is solved from the same matrices the rest of the page uses, which is the scheme STANPUMP implements. Aiming at the effect site follows Shafer and Gregg: run as fast as the pump allows while the peak the effect site would reach if everything stopped now is still under the target, then hold the plasma there — which is why the plasma overshoots far above the target during induction and the effect site does not. The control step is 10 s for the first 20 minutes, then 1 minute, then 5, because a two-day run would otherwise compile to tens of thousands of segments for no gain in accuracy. The result is an ordinary list of infusion steps, so every chart and offset time downstream is blind to whether a person or a pump chose the rates. This is the arithmetic a pump does, not a pump: nothing here drives a device, and no pump's own rounding, priming or rate limits are modelled.</li>
    <li><b>Midazolam.</b> Kinetics from Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples, a plain three-compartment model with no covariates (V1 32.2, V2 53, V3 245 L; clearances 0.43, 0.56, 0.39 L/min), giving a terminal half-life of about 15 hours. No ke0 was published with it, and Somma's companion pharmacodynamic paper works on the plasma concentration and a term for the anaesthetic still wearing off, so the page draws plasma only and does not invent an effect site. Somma's abstract gives the concentration at which half of patients reach each Ramsay score (5.7, 71, 171, 260 and 659 ng/mL for 2 to 6) but not the slope, so those are drawn as thresholds and no probability is claimed. α-hydroxymidazolam, which accumulates in renal failure, was clinically insignificant in that population and is not modelled.</li>
    <li><b>Remimazolam.</b> Kinetics and the BIS model from Chen 2024: 55 healthy Chinese volunteers, weight by allometry around 60 kg, a three-compartment parent feeding a transit compartment and a two-compartment metabolite. CNS 7054 is inactive; it is drawn because it is renally cleared and about twenty times slower than its parent, which is the contrast with morphine's M6G. Two ke0 values are offered because two studies disagree by a factor of five: Chen fitted 1.38/min on venous samples, while Schüttler's arterial study gives an equilibration half-time of 2.7 min, or 0.257/min. The models disagree about offset as well — on Chen's parameters the plasma halves about 21 minutes after a four-hour infusion, where Schüttler simulated 6.8 minutes on his own, because Chen's steady-state volume is nearly twice as large. The BIS equation printed in Chen's paper multiplies IC<sub>50</sub><sup>γ</sup> by Ce<sup>γ</sup> in the denominator, which cannot be what was fitted; the ordinary sigmoid I<sub>max</sub> form is used, with baseline 92.5, I<sub>max</sub> 54.5, IC<sub>50</sub> 504 ng/mL and γ 1.44.</li>
-   <li><b>Piritramide and methadone.</b> Two opioids that are given as boluses rather than infusions, which is why they arrive with a bolus row rather than an infusion step. Piritramide is from Bouillon 1999 — 29 surgical patients, three compartments, with age moving both peripheral volumes and clearance and weight moving the fast intercompartmental clearance. Its three half-lives come out at 0.048, 1.34 and 10.4 hours against the 0.05, 1.34 and 10.43 the paper reports, which is as close a check as this page has. Methadone is from Ward 2014, standardised to 70 kg; the parent's elimination clearance is the sum of the two formation clearances that paper lists. Neither has a published effect site, so both are drawn on plasma, and neither sits on the MAC-reduction scale, so neither feeds the propofol interaction — the same position morphine is in. Both carry a caveat worth reading on screen: the methadone model was fitted in children, and a single methadone bolus leaves the analgesic range within minutes on it, because the drug's long action comes from a deep compartment filling over repeated doses rather than from one injection.</li>
+   <li><b>Methadone, as two drugs.</b> Henthorn and Kharasch 2026 gave 64 healthy adults 6 mg of racemic methadone hydrochloride intravenously and measured R(−), S(+) and both EDDP enantiomers in plasma and urine for 96 hours. The racemate is not one substance: R(−) is the opioid, S(+) carries most of the QT risk, and the two separate from the first sample on. They are not fitted independently either — one ratio fits every volume (S is 0.60 of R), one every intercompartmental clearance (0.77), one renal clearance (0.57) and one the formation of EDDP (1.30) — and the authors show those follow from the two enantiomers binding alpha-1 acid glycoprotein differently. Elimination splits three ways: a quarter of R(−) leaves in the urine, a quarter becomes EDDP, and half goes by routes nobody measured. <b>CYP2B6</b> is on the drug card because it is the enzyme that makes EDDP, and only that arm: a *6/*6 patient clears R(−) about a tenth more slowly, not half. EDDP itself is inactive and is drawn only because it is what a urine screen reads; it is carried in methadone equivalents, as the paper's own merge of the two assays required. Simulating the study's own dose returns 20% of the R(−) and 14% of the S(+) in urine over 96 hours, against the 20 ± 7 and 15 ± 6 measured. Two caveats sit on screen: the volunteers' CYP2B6 was constitutive, so an inducer or inhibitor puts a patient outside the model, and the dose typed here is treated as base, while 6 mg of the hydrochloride is 5.4 mg of base.</li>
+   <li><b>What methadone does to the QT interval.</b> Csajka 2016 related each enantiomer's concentration to the Fridericia-corrected QT in 251 patients on daily oral methadone: 19.2 ms per 1000 ng/mL of S(+) and 9.9 ms per 1000 ng/mL of R(−). Those are two models fitted separately in the same patients, so they are not two contributions that can be added, and the page draws them side by side and never sums them. What is drawn is the <i>rise</i>, not the interval, because the paper's intercepts of 407 and 405 ms belong to its own cohort. Grafting a concentration–effect slope from tolerant patients at steady state onto an intravenous model in the opioid-naive is the loosest join on this page, and it is here because the arithmetic is the point: a single 10 mg bolus adds about 4 ms, while the danger everyone writes about comes from accumulation over days in someone whose baseline is already long. Nothing here models that baseline.</li>
+   <li><b>Piritramide.</b> Bouillon 1999 — 29 surgical patients, three compartments, with age moving both peripheral volumes and clearance and weight moving the fast intercompartmental clearance. Its three half-lives come out at 0.048, 1.34 and 10.4 hours against the 0.05, 1.34 and 10.43 the paper reports, which is as close a check as this page has. It is given as a bolus rather than an infusion, which is why it arrives with a bolus row. No effect site was published, so plasma is what is drawn, and it does not sit on the MAC-reduction scale, so it does not feed the propofol interaction — the same position morphine and methadone are in.</li>
    <li><b>Why ketamine is counted in moles.</b> Everything else on this page is carried in milligrams or micrograms, because for those drugs a milligram in is a milligram to account for. Ketamine's model cannot work that way: it follows the parent into norketamine, norketamine into hydroxynorketamine and dehydronorketamine, and those four substances have four different molecular weights. Conversion conserves <i>molecules</i>, not mass — one micromole of ketamine becomes one micromole of norketamine, which weighs less — so a mass-balance model of a metabolic chain has to be molar or it leaks. The engine therefore carries micromoles, at 1000 ÷ 237.73 µmol per mg, and concentrations are drawn in nmol/mL, which is the unit Kamp's paper reports and the only one in which the parent and its metabolites can honestly share an axis. Nobody draws up a micromole, though, so doses are typed and reported in milligrams and the conversion happens out of sight.</li>
    <li><b>Ketamine and esketamine.</b> Kamp 2020, from volunteers who received both formulations. The two are kept apart because they behave differently: each enantiomer has its own two-compartment kinetics and the R forms are cleared more slowly — 11.5% for ketamine itself, 26.9% for norketamine, 49.3% for dehydronorketamine — so after a racemic dose R stands higher than S, which the paper also observed. A racemic dose is split half into each enantiomer and an esketamine dose goes entirely into S, which is the only difference in how the two are given. Each enantiomer feeds norketamine through two transit compartments with a mean transit time of 26.6 min, and norketamine splits into DHNK and HNK. Concentrations are molar, in nmol/mL, as the paper and the potency work both report them; ketamine at 1 nmol/mL is about 238 ng/mL. Two parts were not estimated and are assumptions the authors fixed: the 30:70 split between DHNK and HNK, and a single shared HNK pool, because HNK was not measured separately for the two enantiomers.</li>
    <li><b>What ketamine does here, and what it does not.</b> Cardiac output is modelled, from Kamp 2021: S-ketamine raises it, with an effect site half-equilibrated in 2.28 min, and S-norketamine <i>lowers</i> it, on a much slower effect site of 29.3 min. That second, slower, opposite effect is why cardiac output dips below baseline after an infusion stops rather than simply returning to it, and the chart draws the S-ketamine-only curve alongside so the metabolite's contribution is visible. R-ketamine had no detectable effect on cardiac output at all. The study's own drifting baseline — a trend term of about +0.38 L/min over five hours — is left out, because it belonged to the experiment rather than to the drug. No sedation or analgesia effect site has been published with these kinetics, so nothing on this page says how deep a patient is on ketamine. Dahan 2024 does give analgesic potencies on these same volunteers — a doubling of the pain pressure threshold at 0.47 nmol/mL for esketamine and 0.62 for racemic, R-ketamine being about half as potent as S — and those are the default levels of interest, but a potency is not a model and no curve is drawn from them.</li>
@@ -247,6 +249,7 @@ footer a{color:inherit}
 <footer><div>
  <p><b>Propofol models.</b> Eleveld et al., Br J Anaesth 2018 (<a href="https://doi.org/10.1016/j.bja.2018.01.018">doi</a>), with its corrigendum (reference Q2 1.83 L/min; <a href="https://doi.org/10.1016/j.bja.2018.05.045">doi</a>); fat-free mass: Al-Sallami et al., Clin Pharmacokinet 2015 (<a href="https://doi.org/10.1007/s40262-015-0277-z">doi</a>); prospective validation: Vellinga et al., Br J Anaesth 2021 (<a href="https://doi.org/10.1016/j.bja.2020.10.027">doi</a>). Schnider et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199805000-00006">doi</a>) and 1999, which also gives ke0, the time to peak and the C50 for no response to voice (<a href="https://doi.org/10.1097/00000542-199906000-00003">doi</a>). Marsh et al., Br J Anaesth 1991, adult set (<a href="https://doi.org/10.1093/bja/67.1.41">doi</a>); ke0 1.21/min for a peak at 1.6 min, and 0.20/min for 4.5 min: Struys et al., Anesthesiology 2000 (<a href="https://doi.org/10.1097/00000542-200002000-00021">doi</a>); the Diprifusor's 0.26/min as quoted by Stonell et al., Anaesthesia 2006 (<a href="https://doi.org/10.1111/j.1365-2044.2005.04509.x">doi</a>). Marsh, Schnider and the lean-body-mass paradox: Absalom et al., Br J Anaesth 2009 (<a href="https://doi.org/10.1093/bja/aep143">doi</a>).</p>
  <p><b>Opioid models.</b> Remifentanil: Minto et al., Anesthesiology 1997, model development (<a href="https://doi.org/10.1097/00000542-199701000-00004">doi</a>) and application (<a href="https://doi.org/10.1097/00000542-199701000-00005">doi</a>). Fentanyl: Bae et al., Br J Anaesth 2020 (<a href="https://doi.org/10.1016/j.bja.2020.06.066">doi</a>), with the allometric exponents as implemented in stanpumpR; ke0 from Scott &amp; Stanski, J Pharmacol Exp Ther 1987 (<a href="https://pubmed.ncbi.nlm.nih.gov/3100765/">PMID 3100765</a>). Sufentanil: Gepts et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199512000-00010">doi</a>); equilibration half-time from Scott, Cooke &amp; Stanski, Anesthesiology 1991 (<a href="https://doi.org/10.1097/00000542-199101000-00007">doi</a>). Alfentanil: Maitre et al., Anesthesiology 1987 (<a href="https://pubmed.ncbi.nlm.nih.gov/3099604/">PMID 3099604</a>); equilibration half-time from Scott, Ponganis &amp; Stanski, Anesthesiology 1985 (<a href="https://doi.org/10.1097/00000542-198503000-00005">doi</a>). On combining a ke0 with other kinetics: Minto et al., Anesthesiology 2003 (<a href="https://doi.org/10.1097/00000542-200308000-00014">doi</a>). Offset of remifentanil and alfentanil measured: Kapila et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199511000-00009">doi</a>); remifentanil against alfentanil: Egan et al., Anesthesiology 1996 (<a href="https://doi.org/10.1097/00000542-199604000-00009">doi</a>).</p>
+ <p><b>Methadone.</b> Henthorn &amp; Kharasch, Clin Pharmacol Ther 2026;119:739–750 (<a href="https://doi.org/10.1002/cpt.70147">doi</a>), which replaced Ward et al., Paediatr Anaesth 2014 (<a href="https://doi.org/10.1111/pan.12385">doi</a>) here: that model was fitted in children and carried no enantiomers. The QT slopes are Csajka et al., Clin Pharmacokinet 2016;55:1521–1533 (<a href="https://doi.org/10.1007/s40262-016-0415-2">doi</a>); its kinetics are for oral maintenance dosing and are not used.</p>
  <p><b>Propofol with midazolam.</b> Midazolam on propofol's kinetics: Vuyk et al., Anesth Analg 2009 (<a href="https://doi.org/10.1213/ane.0b013e31819e4058">doi</a>). Propofol on midazolam's: Lichtenbelt et al., Anesth Analg 2010 (<a href="https://doi.org/10.1213/ANE.0b013e3181da91bb">doi</a>). The response surface for both the sedative and the haemodynamic endpoints is Olofsen, Lichtenbelt, Engbers, Struys, Dahan and Vuyk, chapter 6 of <i>PK-PD modelling of the interaction of propofol and midazolam</i>, Lichtenbelt's Leiden dissertation, 2013, open access (<a href="https://hdl.handle.net/1887/20616">hdl 1887/20616</a>); it carries no journal reference and does not appear in PubMed, so it has not been refereed. Its receptor-occupancy formulation follows Minto et al. (below) and Olofsen et al., Adv Exp Med Biol 2001 (<a href="https://doi.org/10.1007/978-1-4615-1375-9_48">doi</a>), which is where the interaction function I(Q) is defined and which this page could not reach.</p>
  <p><b>Interaction.</b> Hierarchical model for tolerance of shaking and shouting and of laryngoscopy, and the BIS surface: Bouillon et al., Anesthesiology 2004 (<a href="https://doi.org/10.1097/00000542-200406000-00006">doi</a>), parameters as implemented in the Python Anesthesia Simulator; a volunteer response surface for the same pair: Kern et al., Anesthesiology 2004 (<a href="https://doi.org/10.1097/00000542-200406000-00007">doi</a>). Pooled reanalysis as the probability of tolerating laryngoscopy, with sevoflurane: Hannivoort et al., Br J Anaesth 2016 (<a href="https://doi.org/10.1093/bja/aew060">doi</a>). Propofol concentration at return of consciousness against remifentanil: Mertens et al., Anesthesiology 2003 (<a href="https://doi.org/10.1097/00000542-200308000-00016">doi</a>); against alfentanil: Vuyk et al., Anesthesiology 1995 (<a href="https://doi.org/10.1097/00000542-199507000-00003">doi</a>) and the opioid-choice simulations, Anesthesiology 1997 (<a href="https://doi.org/10.1097/00000542-199712000-00033">doi</a>). Opioid potencies compared on isoflurane MAC reduction: fentanyl, McEwan et al., Anesthesiology 1993 (<a href="https://doi.org/10.1097/00000542-199305000-00009">doi</a>); sufentanil, Brunner et al., Br J Anaesth 1994 (<a href="https://doi.org/10.1093/bja/72.1.42">doi</a>); alfentanil, Westmoreland et al., Anesth Analg 1994 (<a href="https://doi.org/10.1213/00000539-199401000-00006">doi</a>); remifentanil, Lang et al., Anesthesiology 1996 (<a href="https://doi.org/10.1097/00000542-199610000-00006">doi</a>). Context-sensitive half-time: Hughes, Glass &amp; Jacobs, Anesthesiology 1992 (<a href="https://doi.org/10.1097/00000542-199203000-00003">doi</a>). Manual scheme used as a check: Roberts et al., Anaesthesia 1988 (<a href="https://doi.org/10.1111/j.1365-2044.1988.tb09061.x">doi</a>). Compared with the open implementations in stanpumpR, the R package tci, PyTCI and the Python Anesthesia Simulator.</p>
  <p><b>Other sedatives, morphine and target control.</b> Midazolam kinetics: Zomorodi et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199812000-00020">doi</a>); its pharmacodynamics and the Ramsay C<sub>50</sub> ladder: Somma et al., Anesthesiology 1998 (<a href="https://doi.org/10.1097/00000542-199812000-00021">doi</a>). Remimazolam and CNS 7054, with the BIS model used here: Chen et al., Pharmaceutics 2024 (<a href="https://doi.org/10.3390/pharmaceutics16091122">doi</a>), open access; the independent kinetics, the arterial ke0 and the context-sensitive half-time it is compared against: Schüttler et al., Anesthesiology 2020 (<a href="https://doi.org/10.1097/ALN.0000000000003103">doi</a>); remimazolam with an opioid: Zhou et al., J Clin Anesth 2020 (<a href="https://doi.org/10.1016/j.jclinane.2020.109899">doi</a>) and Clin Transl Sci 2021 (<a href="https://doi.org/10.1111/cts.13023">doi</a>). Morphine with M3G and M6G, and the eGFR and albumin covariates on metabolite clearance: Franken et al., Clin Pharmacokinet 2016 (<a href="https://doi.org/10.1007/s40262-015-0345-4">doi</a>), open access; a second metabolite model in cancer patients, with eGFR on the same clearances: Oosten et al., Clin Pharmacokinet 2017 (<a href="https://doi.org/10.1007/s40262-016-0471-7">doi</a>). Piritramide: Bouillon et al., Anesthesiology 1999 (<a href="https://doi.org/10.1097/00000542-199901000-00004">doi</a>). Methadone: Ward et al., Paediatr Anaesth 2014 (<a href="https://doi.org/10.1111/pan.12385">doi</a>), open access; the adult enantiomer model this page could not reach is Henthorn &amp; Kharasch, Clin Pharmacol Ther 2025 (<a href="https://doi.org/10.1002/cpt.70147">doi</a>). Ketamine and esketamine: Kamp et al., Br J Anaesth 2020 (<a href="https://doi.org/10.1016/j.bja.2020.06.067">doi</a>) for the stereoselective kinetics of ketamine, norketamine, dehydronorketamine and hydroxynorketamine; cardiac output from Kamp et al., Br J Anaesth 2021 (<a href="https://doi.org/10.1016/j.bja.2021.02.034">doi</a>), open access; analgesic potencies of the two formulations from Dahan et al., ACS Pharmacol Transl Sci 2024 (<a href="https://doi.org/10.1021/acsptsci.4c00133">doi</a>), open access. Dexmedetomidine: kinetics from Hannivoort et al., Anesthesiology 2015 (<a href="https://doi.org/10.1097/ALN.0000000000000740">doi</a>); the bispectral index, the MOAA/S score and rousability from Colin et al., Br J Anaesth 2017 (<a href="https://doi.org/10.1093/bja/aex085">doi</a>), and mean arterial pressure and heart rate from its companion paper (<a href="https://doi.org/10.1093/bja/aex086">doi</a>). The alternative Emax parameterization used for heart rate is Schoemaker, van Gerven &amp; Cohen, J Pharmacol Toxicol Methods 1998. eGFR by the four-variable MDRD equation: Levey et al. Target-controlled infusion: plasma targeting after Kruger-Thiemer as STANPUMP implements it, and effect-site targeting after Shafer &amp; Gregg, J Pharmacokinet Biopharm 1992 (<a href="https://doi.org/10.1007/BF01070999">doi</a>). Those references were found through PubMed.</p>
@@ -319,7 +322,11 @@ function adv(p,x,tau,u){
  return y}
 // Plasma concentration. Most drugs are one substance in one central compartment; a racemate is two,
 // and what an assay reports is their sum, so a drug may name several states to add up.
-const cp=(p,x)=>{if(!p.cpIdx)return x[0]/p.V1;let s=0;for(const i of p.cpIdx)s+=x[i];return s/p.V1};
+const cp=(p,x)=>{if(!p.cpIdx)return x[0]/p.V1;let s=0;
+ // ketamine's two enantiomers share a central volume, methadone's do not, so a racemate may give one
+ // volume per state rather than one for the pair
+ if(p.cpV){for(let i=0;i<p.cpIdx.length;i++)s+=x[p.cpIdx[i]]/p.cpV[i];return s}
+ for(const i of p.cpIdx)s+=x[i];return s/p.V1};
 const ceOf=(p,x)=>p.ce===null?cp(p,x):x[p.ce]; // what the effect follows: Ce, or plasma when no ke0 is published
 
 // ---- propofol --------------------------------------------------------------------------------
@@ -586,16 +593,79 @@ const pirParams=pt=>{const a=pt.age-PIR.ageRef,w=pt.wt-PIR.wtRef,m=pt.mods||NOMO
  const V1=PIR.V1,V2=PIR.V2*Math.max(0.1,1+9.32e-3*a),V3=PIR.V3*Math.max(0.1,1+6.37e-3*a);
  const CL=PIR.CL*Math.max(0.05,1-6.14e-3*a),Q2=PIR.Q2*Math.max(0.05,1+2.02e-2*w),Q3=PIR.Q3;
  return {drug:'pir',cf:1000,...scaleMods(mam3(V1,V2,V3,CL,Q2,Q3,null),m)}};
-// ---- methadone -----------------------------------------------------------------------------------
-// Ward 2014, pooled from four studies and standardised to 70 kg allometrically. Fitted in neonates,
-// infants and children; the authors found no maturation of clearance and report estimates close to
-// adult ones, which is the ground for using it here, and the page says so. The parent's elimination
-// clearance is the sum of the two formation clearances the paper lists, 9.1 to EDDP and 0.35 direct
-// to EMDP. Both metabolites are inactive and their volumes were fixed rather than estimated, so they
-// are not drawn. No analgesic effect site was published, so plasma is what is shown.
-const MET={V1:21.5,V2:75.1,V3:484,CL:9.45/60,Q2:324.6/60,Q3:136.4/60};
-const methParams=pt=>{const v=pt.wt/70,c=v**0.75,m=pt.mods||NOMODS;
- return {drug:'meth',cf:1000,...scaleMods(mam3(MET.V1*v,MET.V2*v,MET.V3*v,MET.CL*c,MET.Q2*c,MET.Q3*c,null),m)}};
+// ---- methadone, both enantiomers and EDDP --------------------------------------------------------
+// Henthorn and Kharasch 2026: 64 healthy adults, 74 kg on average, given 6 mg of racemic methadone
+// hydrochloride (5.4 mg of base) intravenously over 10 s and sampled for 96 h, with R(-) and S(+)
+// methadone and R(-) and S(+) EDDP measured separately in plasma and urine. R(-) carries the opioid
+// effect; S(+) carries most of the QT risk. They are not fitted independently: the authors found one
+// ratio fits every volume (0.60), one every intercompartmental clearance (0.77), one renal clearance
+// (0.57) and one the formation of EDDP (1.30), and show those follow from the enantiomers' different
+// binding to alpha-1 acid glycoprotein. Elimination splits three ways - urine, metabolism to EDDP,
+// and routes nobody measured - and only the EDDP arm feeds the metabolite.
+// x = [Rc,R2,R3, Sc,S2,S3, Rd1,Rd2, Rec,Re2, Sd1,Sd2, Sec,Se2]
+const MTD={Vc:41.0,V2:155.3,V3:208.1,Q2:13.3,Q3:0.50,
+ clEddp:0.024,clRen:0.026,clOthR:0.053,clOthS:0.045,
+ sV:0.60,sQ:0.77,sRen:0.57,sEddp:1.30,
+ wtRef:74,wtExp:1.23,
+ eVc:[0.42,0.14],eV2:[72.5,70.4],eQ2:[9.28,13.7],eCL:[0.29,0.28],delay:[0.69,0.42]};
+// CYP2B6 multiplies the formation of EDDP, and with it part of total clearance. The paper's covariate
+// is an exponent: the *1/*1 wild type is the reference and scores zero.
+const CYP2B6={'1/1':0,'1/6':-0.30,'6/6':-0.53,'4/6':0.27,'5/5':0.04};
+const CYPLAB={'1/1':'*1/*1 (wild type)','1/6':'*1/*6','6/6':'*6/*6','4/6':'*4/*6 or *4/*1','5/5':'*5/*5'};
+function methParams(pt){
+ const m=pt.mods||NOMODS,g=Math.exp(CYP2B6[pt.cyp]??0);
+ // Table 2 prints the weight term as an unnormalised power of body weight, which cannot be meant
+ // literally - it would put V3 in the tens of thousands of litres. The exponent is the paper's; the
+ // page normalises it to the 74 kg its volunteers averaged, where it reproduces the printed value.
+ const wf=Math.pow(Math.max(30,pt.wt)/MTD.wtRef,MTD.wtExp);
+ const n=14,A=[];for(let i=0;i<n;i++)A.push(new Array(n).fill(0));
+ const Vc=[],CLt=[],Vss=[];
+ for(const S of [0,1]){
+  const o=S*3,d=6+S*4,e=8+S*4,fV=S?MTD.sV:1,fQ=S?MTD.sQ:1;
+  const vc=MTD.Vc*fV*m.v1,v2=MTD.V2*fV*m.v2,v3=MTD.V3*fV*wf*m.v3;
+  const q2=MTD.Q2*fQ*mq2(m),q3=MTD.Q3*fQ*mq3(m);
+  const ren=MTD.clRen*(S?MTD.sRen:1)*m.cl,edp=MTD.clEddp*(S?MTD.sEddp:1)*g*m.cl,
+        oth=(S?MTD.clOthS:MTD.clOthR)*m.cl;
+  const out=q2+q3+ren+edp+oth;
+  A[o+0][o+0]=-out/vc; A[o+0][o+1]=q2/v2; A[o+0][o+2]=q3/v3;
+  A[o+1][o+0]=q2/vc;   A[o+1][o+1]=-q2/v2;
+  A[o+2][o+0]=q3/vc;   A[o+2][o+2]=-q3/v3;
+  // two transit compartments stand between the parent and its metabolite; the paper gives one delay
+  // for each enantiomer and the page reads it as the time constant of each of the two
+  const ktr=1/MTD.delay[S];
+  A[d+0][o+0]=edp/vc;  A[d+0][d+0]=-ktr;
+  A[d+1][d+0]=ktr;     A[d+1][d+1]=-ktr;
+  const evc=MTD.eVc[S],ev2=MTD.eV2[S],eq=MTD.eQ2[S],ecl=MTD.eCL[S];
+  A[e+0][d+1]=ktr;     A[e+0][e+0]=-(eq+ecl)/evc; A[e+0][e+1]=eq/ev2;
+  A[e+1][e+0]=eq/evc;  A[e+1][e+1]=-eq/ev2;
+  Vc.push(vc);CLt.push(ren+edp+oth);Vss.push(vc+v2+v3);
+ }
+ const b=new Array(n).fill(0);b[0]=0.5;b[3]=0.5; // a racemic dose, half of each
+ // Half the dose goes to each enantiomer and what an assay reports is the sum of two concentrations,
+ // so the single "central volume" that would give that sum is the harmonic one, not VcR + VcS. Every
+ // aggregate below is built the same way, and the parameter table prints the real pair instead.
+ const har=(a,b2)=>2/(1/a+1/b2),pr=(a,b2,dp)=>a.toFixed(dp)+' and '+b2.toFixed(dp);
+ const V2R=MTD.V2*m.v2,V3R=MTD.V3*wf*m.v3,Q2R=MTD.Q2*mq2(m),Q3R=MTD.Q3*mq3(m);
+ const hl=p3=>rates(p3).map(r=>{const t=Math.LN2/r/60;return t<2?(t*60).toFixed(0)+' min':t.toFixed(1)+' h'}).join(', ');
+ const hlR=hl(mam3(Vc[0],V2R,V3R,CLt[0],Q2R,Q3R,null)),
+       hlS=hl(mam3(Vc[1],V2R*MTD.sV,V3R*MTD.sV,CLt[1],Q2R*MTD.sQ,Q3R*MTD.sQ,null));
+ return sys({n,A,b,ce:null,drug:'meth',cf:1000,racemic:true,
+  cpIdx:[0,3],cpV:Vc,VcR:Vc[0],VcS:Vc[1],eVcR:MTD.eVc[0],eVcS:MTD.eVc[1],
+  iR:0,iS:3,iRe:8,iSe:12,cyp:pt.cyp||'1/1',
+  V1:har(Vc[0],Vc[1]),V2:har(V2R,V2R*MTD.sV),V3:har(V3R,V3R*MTD.sV),
+  Q2:har(Q2R,Q2R*MTD.sQ),Q3:har(Q3R,Q3R*MTD.sQ),
+  Vss:Vss[0]+Vss[1],CL:2/(1/CLt[0]+1/CLt[1]),clR:CLt[0],clS:CLt[1],
+  V3R,V3S:V3R*MTD.sV,hlR,hlS,
+  tbl:{V1:pr(Vc[0],Vc[1],1),V2:pr(V2R,V2R*MTD.sV,1),V3:pr(V3R,V3R*MTD.sV,0),
+   CL:pr(CLt[0],CLt[1],3),Q:pr(Q2R,Q2R*MTD.sQ,2)+'; '+pr(Q3R,Q3R*MTD.sQ,2),
+   hl:hlR+' for R(−); '+hlS+' for S(+)'}})}
+// Csajka 2016 related each enantiomer's concentration to the Fridericia-corrected QT interval in 251
+// patients on oral maintenance methadone: QTc = intercept + slope x concentration, with S(+) about
+// twice R(-). The two slopes come from two separate models fitted in the same patients, so they are
+// not two contributions that can be added; each is what that enantiomer's concentration predicts on
+// its own. The page therefore shows them side by side and never sums them.
+const MQT={iR:405,sR:9.9/1000,iS:407,sS:19.2/1000};
+const qtOf=(c,which)=>which==='S'?MQT.iS+MQT.sS*c:MQT.iR+MQT.sR*c;
 
 // ---- propofol and midazolam change each other's kinetics ----------------------------------------
 // Two crossover studies in the same eight volunteers, from Leiden, measured the interaction in both
@@ -945,7 +1015,7 @@ const DRUG={
  meth:{n:'Methadone',slot:'O',cls:'mor',conc:'ng/mL',amt:'mg',syr:1,umax:1,first:'b',
   b:{v:10,u:'mg'},i:{r:1,u:'mg/h'},tgt:{v:60,max:400,s:10,d:0}}};
 const PIRSRC='Bouillon 1999: 29 surgical patients aged 21 to 82, each given a single bolus of 0.2 mg/kg and sampled for 48 h. Three compartments; age changes both peripheral volumes and clearance, and weight changes the fast intercompartmental clearance. Distributed widely and cleared slowly: the terminal half-life is over ten hours. No effect site was published, so plasma is what is drawn.';
-const METHSRC='Ward 2014: a three-compartment model pooled from four studies and standardised to 70 kg. It was fitted in neonates, infants and children, not adults — the authors found no maturation of clearance with age and report estimates close to published adult ones, which is the ground for using it here. Both metabolites are inactive and are not drawn. A comprehensive adult enantiomer model was published in 2025 but is paywalled; R-methadone carries the opioid effect and S the QT risk, and this racemate model separates neither.';
+const METHSRC='Henthorn and Kharasch 2026: 64 healthy adults given 6 mg of racemic methadone hydrochloride (5.4 mg of base) intravenously and sampled for 96 h, with both enantiomers and both EDDP enantiomers measured in plasma and urine. R(−) is the opioid; S(+) carries most of the QT risk and is cleared faster. One ratio fits every volume (0.60), one every intercompartmental clearance (0.77), one renal clearance (0.57) and one the formation of EDDP (1.30). Elimination splits into urine, metabolism to EDDP and routes nobody measured; CYP2B6 acts only on the EDDP arm, so the genotype moves total clearance by about a tenth, not by half. No analgesic effect site was published, so plasma is what is drawn.';
 const KETSRC='Kamp 2020: 20 volunteers given escalating doses of both racemic ketamine and esketamine. Each enantiomer has its own two-compartment kinetics — the R forms are cleared 12 to 49% more slowly — feeding norketamine through two transit compartments, and norketamine splits into DHNK and HNK. Concentrations are molar, as the paper reports them. Cardiac output from Kamp 2021: S-ketamine raises it, S-norketamine lowers it. No sedation or analgesia effect site is published with these kinetics, so none is drawn.';
 const DEXSRC='Hannivoort 2015 for the kinetics: 18 healthy volunteers on a target-controlled infusion stepped from 1 to 8 ng/mL, three compartments scaled by weight, the only covariate it found. Colin 2017 for the effects, from the same volunteers: the bispectral index, the MOAA/S sedation score, mean arterial pressure and heart rate, each with its own effect site. Rousability is in the BIS model, which is what makes dexmedetomidine sedation look deeper than it is until you speak to the patient.';
 const MIDSRC='Zomorodi 1998: 90 patients sedated after coronary artery bypass grafting, arterial samples, a plain three-compartment model with no covariates and a terminal half-life near 15 h. No effect site was published with it, and Somma\'s companion model reads the plasma concentration, so plasma is what is drawn and the Ramsay thresholds are marked on it.';
@@ -997,7 +1067,7 @@ const PRE={
 const $=id=>document.getElementById(id);
 const clone=r=>JSON.parse(JSON.stringify(r));
 const st={pre:'induct',m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,eff:'bis',
- main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,map:74,hr:63,band:false,pump:false,pumpStep:0.1,pmx:true,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
+ main:'propofol',wake:2.02,scr:75,alb:40,ffm:0,map:74,hr:63,cyp:'1/1',band:false,pump:false,pumpStep:0.1,pmx:true,mods:{...NOMODS},...PRE.induct.v,D:clone(PRE.induct.D)};
 const NUMF=['t','v','a','d','b','r','dur','tgt','mix'];
 const okRow=r=>r&&['b','i','t'].includes(r.k)&&NUMF.every(f=>r[f]===undefined||Number.isFinite(r[f]))
  &&(r.u===undefined||typeof r.u==='string')&&(r.e===undefined||r.e==='d'||r.e==='b')
@@ -1010,7 +1080,8 @@ function applySaved(s){
  if(NAMES[s.m])st.m=s.m;for(const k of ['op','male','cmp','auto','opAdj','band','pump','pmx'])if(typeof s[k]==='boolean')st[k]=s[k];
  if([0.01,0.1,1].includes(s.pumpStep))st.pumpStep=s.pumpStep;
  if(s.ke0m===1.21||s.ke0m===0.26)st.ke0m=s.ke0m;
- if(['bis','resp','tol','moaa','haemo'].includes(s.eff))st.eff=s.eff;
+ if(typeof s.cyp==='string'&&CYP2B6[s.cyp]!==undefined)st.cyp=s.cyp;
+ if(['bis','resp','tol','moaa','haemo','co','qt'].includes(s.eff))st.eff=s.eff;
  if(s.rmKe0===1.38||s.rmKe0===0.257)st.rmKe0=s.rmKe0;
  if(s.pre==='custom'||PRE[s.pre])st.pre=s.pre;
  if(Number.isFinite(s.wake))st.wake=s.wake;
@@ -1040,7 +1111,7 @@ const unb64u=s=>{const x=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
  const b=new Uint8Array(x.length);for(let i=0;i<x.length;i++)b[i]=x.charCodeAt(i);
  return new TextDecoder().decode(b)};
 const SHDEF={m:'eleveld',op:true,ke0m:1.21,rmKe0:1.38,male:true,cmp:false,auto:true,opAdj:true,
- eff:'bis',scr:75,alb:40,ffm:0,map:74,hr:63,band:false,pump:false,pumpStep:0.1,pmx:true};
+ eff:'bis',scr:75,alb:40,ffm:0,map:74,hr:63,cyp:'1/1',band:false,pump:false,pumpStep:0.1,pmx:true};
 function caseParam(){
  const o={};
  for(const k of Object.keys(SHDEF))if(st[k]!==SHDEF[k])o[k]=st[k];
@@ -1167,6 +1238,7 @@ function drugHtml(di){
   +(st.m==='eleveld'?`<div class="chips sm">${chip('o',1,'With an opioid',st.op)}${chip('o',0,'Propofol alone',!st.op)}</div>`:'')
   +(st.m==='marsh'?`<div class="chips sm">${chip('k','1.21','ke0 1.21/min',st.ke0m===1.21)}${chip('k','0.26','ke0 0.26/min (Diprifusor)',st.ke0m===0.26)}</div>`:'')
   +`<div class="chips sm">${chip('cmp',1,'Draw the other two models as well',st.cmp)}</div>`;
+ else if(x.k==='meth'&&!ord)opts=`<div class="chips sm">${Object.keys(CYP2B6).map(gg=>chip('cyp',gg,'CYP2B6 '+CYPLAB[gg],st.cyp===gg)).join('')}</div>`;
  else if(x.k==='remimaz'&&!ord)opts=`<div class="chips sm">${chip('rk','1.38','ke0 1.38/min (Chen, venous)',st.rmKe0===1.38)}${chip('rk','0.257','ke0 0.257/min (Schüttler, arterial)',st.rmKe0===0.257)}</div>`;
  return `<div class="drug${isMain?' main':''}" data-di="${di}">`
   +`<div class="dh"><b>${dr.n}</b>${same>1?`<span class="tag">line ${ord+1} of ${same}</span>`:''}`
@@ -1194,6 +1266,7 @@ $('drugs').addEventListener('click',e=>{
  if(D.o!==undefined){st.op=D.o==='1';st.pre='custom';drawDrugs();return}
  if(D.k!==undefined){st.ke0m=+D.k;st.pre='custom';drawDrugs();return}
  if(D.rk!==undefined){st.rmKe0=+D.rk;st.pre='custom';drawDrugs();return}
+ if(D.cyp!==undefined){st.cyp=D.cyp;st.pre='custom';drawDrugs();return}
  if(D.cmp!==undefined){st.cmp=!st.cmp;drawDrugs();return}
  if(D.main!==undefined){st.main=st.D[+D.main].k;st.auto=true;drawDrugs();return}
  if(D.rmd!==undefined){const i=+D.rmd,gone=st.D[i].k;st.D.splice(i,1);
@@ -1336,6 +1409,12 @@ function drawEff(){if(!CH||!c_eff(CH))return;const c=CH,age=st.age,eff=c.eff;
    hls:[{v:KCO.base,c:'var(--mute)',lab:'baseline '+n1(KCO.base)+' L/min'}],
    lines:[{pts:c.ov.map((q,i)=>[q[0],co[i]]),c:'var(--acid)',w:2.4},
     {pts:c.ov.map((q,i)=>[q[0],coK[i]]),c:'var(--mute)',w:1.5,dash:'6 4'}]})}
+ else if(eff==='qt'){const x=c.ov.map(q=>q[3]),p=c.p;
+  // the increase, not the interval: the two intercepts belong to that cohort, not to this patient
+  const dS=x.map(y=>MQT.sS*y[p.iS]/p.VcS*CF(p)),dR=x.map(y=>MQT.sR*y[p.iR]/p.VcR*CF(p));
+  lineChart({...base,ymax:niceMax(Math.max(2,...dS,...dR)*1.15),yl:'ms added to QTc',
+   lines:[{pts:c.ov.map((q,i)=>[q[0],dS[i]]),c:'var(--vio)',w:2.4},
+    {pts:c.ov.map((q,i)=>[q[0],dR[i]]),c:'var(--alk)',w:2}]})}
  else if(eff==='haemo'){const x=c.ov.map(q=>q[3]);
   lineChart({...base,ymax:niceMax(Math.max(dexMapBase(age)*1.5,70)),yl:'mm Hg / beats per min',
    hls:[{v:dexMapBase(age),c:'var(--mute)',lab:'baseline MAP '+n0(dexMapBase(age))},
@@ -1400,7 +1479,7 @@ const HP={
  alf:{wake:{min:1,max:600,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>28.8},
  morphine:{wake:{min:1,max:300,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>20},
  pir:{wake:{min:1,max:300,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>15},
- meth:{wake:{min:1,max:500,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>58},
+ meth:{wake:{min:1,max:500,s:1,d:0},effs:['qt'],wakeLab:'Level of interest',def:()=>58},
  dex:{wake:{min:0.05,max:10,s:0.05,d:2},effs:[],wakeLab:'Level of interest',def:()=>0.43},
  ketamine:{wake:{min:0.05,max:10,s:0.05,d:2},effs:['co'],wakeLab:'Level of interest',def:()=>0.62},
  esket:{wake:{min:0.05,max:10,s:0.05,d:2},effs:['co'],wakeLab:'Level of interest',def:()=>0.47}};
@@ -1408,6 +1487,11 @@ const metDefs=p=>p.drug==='morphine'
  ?[{lab:'M3G',c:'var(--vio)',f:x=>x[p.m3Idx]/p.vM3*CF(p)},
    {lab:'M6G, active',c:'var(--acid)',f:x=>x[p.m6Idx]/p.vM6*CF(p)}]
  :p.drug==='remimaz'?[{lab:'CNS 7054, inactive',c:'var(--vio)',f:x=>x[p.metIdx]/p.V5*CF(p)}]
+ :p.drug==='meth'?[
+   {lab:'R(−), the opioid one',c:'var(--acid)',f:x=>x[p.iR]/p.VcR*CF(p)},
+   {lab:'S(+), the QT one',c:'var(--vio)',f:x=>x[p.iS]/p.VcS*CF(p)},
+   {lab:'R(−)-EDDP, inactive',c:'var(--teal)',f:x=>x[p.iRe]/p.eVcR*CF(p)},
+   {lab:'S(+)-EDDP, inactive',c:'var(--mute)',f:x=>x[p.iSe]/p.eVcS*CF(p)}]
  :p.drug==='ketamine'||p.drug==='esket'?[
    ...(p.racemic?[{lab:'R-ketamine',c:'var(--vio)',f:x=>x[p.iR]/p.V1}]:[]),
    {lab:'S-norketamine, active',c:'var(--acid)',f:x=>x[p.iNKs]/p.nkV1},
@@ -1460,7 +1544,7 @@ function update(){
 
  const egfr=eGFR(st.scr,st.age,st.male);
  const pt={age:st.age,wt:st.wt,ht:st.ht,male:st.male,opioid:st.op,ke0m:st.ke0m,rmKe0:st.rmKe0,m:st.m,
-  mods:st.mods,ffmOv:st.ffm,egfr,alb:st.alb};
+  mods:st.mods,ffmOv:st.ffm,egfr,alb:st.alb,cyp:st.cyp};
  const anyProp=st.D.some(x=>x.k==='propofol');
  const P={};if(anyProp||!st.D.length)for(const m of MS)P[m]=pkParams(m,pt);
  const paramsFor2=(k,q)=>k==='propofol'?pkParams(st.m,q):k==='midaz'?midazParams(q)
@@ -1509,7 +1593,7 @@ function update(){
  $('opAdj').hidden=!inter;
  const effOk=HPc.effs;
  const eff=effOk.includes(st.eff)?(st.eff==='tol'&&!inter?'resp':st.eff):(effOk[0]||'none');
- for(const e of ['bis','resp','tol','moaa','haemo','co']){const b=$('eff').querySelector('[data-e='+e+']');
+ for(const e of ['bis','resp','tol','moaa','haemo','co','qt']){const b=$('eff').querySelector('[data-e='+e+']');
   b.hidden=!effOk.includes(e);b.setAttribute('aria-disabled',String(e==='tol'&&!inter))}
  $('eff').hidden=!effOk.length;$('fe').hidden=!effOk.length;press('eff','e',eff);
 
@@ -1681,7 +1765,10 @@ function update(){
      +'above are an extrapolation for part of their length. ':'')
    +'The pressure the surface predicts is not fed back into the kinetics above, because neither paper '
    +'did that; the pressure and pulse in the patient box are inputs, and they are a different thing.';}
- $('metw').innerHTML=MET.map((m,j)=>`<div><h2>${m.k==='morphine'?'Morphine and its glucuronides':'Remimazolam and CNS 7054'}</h2>`
+ const METT={morphine:'Morphine and its glucuronides',remimaz:'Remimazolam and CNS 7054',
+  meth:'Methadone: the two enantiomers and EDDP',ketamine:'Ketamine and its metabolites',
+  esket:'Esketamine and its metabolites'};
+ $('metw').innerHTML=MET.map((m,j)=>`<div><h2>${METT[m.k]||(m.meta.n+' and its metabolites')}</h2>`
   +`<div class="fig ef" id="fmet${j}"><svg id="cMet${j}" role="img" aria-label="Metabolite concentrations over time"></svg></div>`
   +`<div class="key" id="metKey${j}"></div><p class="note" id="metNote${j}"></p></div>`).join('');
 
@@ -1793,10 +1880,15 @@ function update(){
      ?`Racemic ketamine is half S and half R, and the two part company as soon as they are in: R-ketamine is cleared 11.5% more slowly than S, R-norketamine 26.9% and R-DHNK 49.3%. At ${tf(Tend)} R-ketamine stands at ${nOp(xe[q.iR]/q.V1)} against S-ketamine's ${nOp(xe[0]/q.V1)} nmol/mL. `
      :`Esketamine is the S-enantiomer on its own, so there is no R curve here; the same model run as a racemate would carry one, cleared more slowly. `)
     +`S-norketamine is the metabolite that matters: it is active, and in the cardiac-output model it works against its parent. All of the parent's clearance becomes norketamine, and norketamine's own clearance then splits 30:70 into DHNK and HNK — a ratio the authors could not estimate and fixed by assumption. HNK was not measured separately for the two enantiomers, so both pathways feed one pool. Ketamine at 1 nmol/mL is about ${n0(KET.MW)} ng/mL.`
+   :q.drug==='meth'
+   ?`Racemic methadone is half R(−) and half S(+), and they part company immediately: every S(+) volume is 0.60 of its R(−) twin, so S(+) stands higher in plasma from the first sample on, exactly as it did in every sample Henthorn took. It is also cleared faster. At ${tf(Tend)} R(−) is ${nOp(xe[q.iR]/q.VcR*CF(q))} ng/mL and S(+) ${nOp(xe[q.iS]/q.VcS*CF(q))}. That split matters because the two do different things: R(−) is the opioid, and S(+) carries most of the QT risk. EDDP is inactive and is drawn only because it is what a urine screen measures and what CYP2B6 governs; it sits two orders of magnitude lower, so it hugs the axis here — at ${tf(Tend)} R(−)-EDDP is ${n3(xe[q.iRe]/q.eVcR*CF(q))} and S(+)-EDDP ${n3(xe[q.iSe]/q.eVcS*CF(q))} ng/mL, carried as methadone equivalents because that is how the paper merged the two assays. The genotype shown on the drug card is CYP2B6 ${CYPLAB[q.cyp]}.`
    :q.drug==='morphine'
    ?`Franken fixed the fractions of morphine turned into each glucuronide at 0.55 for M3G and 0.10 for M6G, and both are carried here as morphine equivalents. Their clearance falls with kidney function and with albumin: at eGFR ${n0(egfr)} and albumin ${n0(st.alb)} g/L the model's metabolite clearances are ${n0(100*metScale(egfr,st.alb))}% of the values at its own cohort medians. M6G is the one that matters — it is an active opioid, and at ${tf(Tend)} it stands at ${n0(xe[q.m6Idx]/q.vM6*CF(q))} ng/mL against morphine's own ${n0(Cpd(q,xe))}. M3G is not analgesic. Dropping eGFR with the creatinine slider is the quickest way to see why morphine behaves differently in renal failure.`
    :`Remimazolam is cut by tissue esterases to CNS 7054, which is inactive and renally cleared. Chen's model gives the parent a clearance of ${n2(q.CL)} L/min and the metabolite ${n3(q.CLm)} L/min, about twenty times slower, so CNS 7054 keeps climbing long after the parent has gone: at ${tf(Tend)} it is ${n0(xe[q.metIdx]/q.V5*CF(q))} ng/mL against the parent's ${n0(Cpd(q,xe))}. Because it does nothing, that accumulation is the contrast with morphine's M6G rather than a problem in itself.`});
- $('effNote').textContent=eff==='bis'&&prop?`Eleveld's BIS model at ${n0(st.age)} years: baseline 93, Ce50 ${n2(ce50bis(st.age))} µg/mL (BIS 46.5 there). Green: BIS 40–60. The monitor adds its own delay of 20 s or more, not drawn. The opioid is left out: in Bouillon's BIS surface it is weak and additive.`
+ if(eff==='qt'){const x=stateAt(p,d,s.T);
+  const cS=x[p.iS]/p.VcS*CF(p),cR=x[p.iR]/p.VcR*CF(p);
+  $('effNote').textContent=`Csajka 2016, in 251 patients on daily oral methadone: the Fridericia-corrected QT rises by ${n1(MQT.sS*1000)} ms for every 1000 ng/mL of S(+) and ${n1(MQT.sR*1000)} ms for every 1000 ng/mL of R(−), on intercepts of ${MQT.iS} and ${MQT.iR} ms. Those are two separate models fitted in the same patients, not two contributions to be added, so the page draws them side by side and never sums them; each line is what that enantiomer's concentration predicts on its own. What is drawn is the rise, because the intercept belongs to that cohort and not to your patient. When the last dose is in, S(+) is ${n0(cS)} ng/mL and adds ${n1(MQT.sS*cS)} ms; R(−) is ${n0(cR)} and adds ${n1(MQT.sR*cR)}. A single intravenous dose moves the QT by a few milliseconds at most. The risk the warnings are about is accumulation over days of dosing in someone whose baseline is already long, and nothing here models that baseline.`}
+ else $('effNote').textContent=eff==='bis'&&prop?`Eleveld's BIS model at ${n0(st.age)} years: baseline 93, Ce50 ${n2(ce50bis(st.age))} µg/mL (BIS 46.5 there). Green: BIS 40–60. The monitor adds its own delay of 20 s or more, not drawn. The opioid is left out: in Bouillon's BIS surface it is weak and additive.`
   :eff==='bis'&&mk==='dex'?`Colin's BIS model: baseline 96.8, C50 2.63 ng/mL in a patient left alone (solid) and 7.13 ng/mL the moment one is spoken to (dashed) — the same patient on both curves. That gap is rousability, and it is why a dexmedetomidine sedation reads deeper on the monitor than it behaves. The effect site equilibrates with a half-time of ${n1(Math.LN2/DPD.ke0b)} min. Green: BIS 40–60.`
   :eff==='bis'?`Chen's sigmoid Imax model for remimazolam: baseline 92.5, Imax 54.5, IC50 504 ng/mL, Hill 1.44, so the BIS bottoms out near ${n0(rmzBis(1e6))} however much is given. Green: BIS 40–60. Only remimazolam is in this curve; anything else running is not added to it.`
   :eff==='moaa'?`Colin's cumulative-logit model for the MOAA/S sedation score, on its own slower effect site (half-time ${n1(Math.LN2/DPD.ke0m)} min, against ${n1(Math.LN2/DPD.ke0b)} for the BIS). Lines: the chance of scoring 4 or less — the first loss of ready response to one's name — then 3 or less, 1 or less, and 0, meaning no response to a trapezius squeeze. Even at saturation only ${n0(100*dexMoaa(1e6,false)[0])}% reach 0: dexmedetomidine does not reliably make anyone unrousable. Colin's Table 1 gives no Hill coefficient for this model, so 1 is assumed here, as the companion BIS model fixed its own.`
@@ -1840,7 +1932,7 @@ function update(){
  if(DS.some(x=>x.k==='alf'&&x.any)&&st.age<40)w.push("Maitre's covariates act only above 40 years, so below that the alfentanil kinetics are the same at every age.");
  if(DS.some(x=>x.k==='midaz'&&x.any))w.push("Zomorodi's patients were sedated after coronary artery bypass grafting, and Somma's companion model works on the plasma concentration, not an effect site. Midazolam's own active metabolite, α-hydroxymidazolam, was clinically insignificant in that study and is not modelled here; in renal failure it is not.");
  if(DS.some(x=>x.k==='remimaz'&&x.any))w.push("Chen's volunteers were young, healthy and Chinese, and the samples were venous. After a four-hour infusion these parameters give a plasma half-time of about 21 minutes, where Schüttler simulated 6.8 on his own model: the two disagree about the deep compartment, and Chen's steady-state volume is nearly twice as large. The ke0 values differ fivefold for the same reason — venous against arterial sampling — so both are offered.");
- if(DS.some(x=>x.k==='meth'&&x.any))w.push("Ward's methadone model was fitted in neonates, infants and children, not adults. The authors found no maturation of clearance with age and report estimates close to published adult ones, which is why it is here, but it is still an extrapolation upward. Watch what it does after a single bolus: the central volume is small and the fast intercompartmental clearance very large, so one modest dose falls below the analgesic concentration within minutes. The paper says the same of a single paediatric dose. Methadone's long action comes from the deep compartment filling over repeated doses, not from one injection — and that same slow compartment is why it accumulates. The racemate is modelled as one substance, although R-methadone carries the opioid effect and S the QT risk; a comprehensive adult enantiomer model exists but is paywalled.");
+ if(DS.some(x=>x.k==='meth'&&x.any))w.push("Henthorn's volunteers were healthy, young (29 on average) and given one 6 mg dose. Two things do not carry over. Their CYP2B6 was constitutive — nobody was on an inducer or an inhibitor — and that enzyme is the one methadone's metabolism runs through, so a real patient on rifampicin or an antiretroviral sits outside this model. And the QT line below comes from a different study in different people: Csajka's patients were tolerant, on daily oral methadone, at steady state. The dose typed here is treated as methadone base; 6 mg of the hydrochloride is 5.4 mg of base, so a dose written as the salt is about a tenth lower than the page assumes.");
  if(DS.some(x=>x.k==='pir'&&x.any))w.push("Bouillon's piritramide patients were ASA I-II adults having surgery, given a single bolus. Age and weight are the only covariates, and no effect site was published, so the page draws plasma and says nothing about when it works. Piritramide is distributed widely and cleared slowly: its terminal half-life is over ten hours and the fall after a day's infusion is slower still in the old.");
  if(DS.some(x=>(x.k==='ketamine'||x.k==='esket')&&x.any))w.push("Kamp's volunteers were 20 healthy young men given analgesic rates, from 0.14 to 1.14 mg/kg/h over three hours. Nothing here was fitted at anaesthetic doses, so an induction bolus is an extrapolation well past the data. The split of norketamine into DHNK and HNK could not be estimated and was fixed at 30:70 by assumption; HNK was not measured separately for the two enantiomers, so both pathways feed one pool. No sedation or analgesia effect site was published with these kinetics, so the page draws plasma and the cardiac output, and nothing about depth.");
  if(DS.some(x=>x.k==='dex'&&x.any))w.push("Hannivoort's and Colin's volunteers were healthy, and weight was the only covariate either model found, so nothing here allows for critical illness, a low cardiac output or liver disease, and dexmedetomidine is cleared hepatically. The haemodynamic curves are a population typical patient and carry no autonomic state, no fluid status and no other vasoactive drug, which is most of what decides whether a given patient becomes bradycardic. The sedation models came from volunteers who were being scored every few minutes, in a quiet room, with nothing else running.");
@@ -1905,15 +1997,19 @@ function update(){
    if(st.cmp)for(const m of MS)if(m!==st.m)cols.push({lab:`Propofol, ${NAMES[m]}`,p:P[m],sel:false,S:null})}
   else cols.push({lab:x.meta.n,p:x.p,sel:x.i===M.i,S:x.i===M.i?s:null})}
  $('mtw').hidden=!cols.length;
- const R=(lab,f)=>`<tr><td>${lab}</td>${cols.map(c=>`<td${c.sel?' class="sel"':''}>${f(c)??''}</td>`).join('')}</tr>`;
+ // a drug may hand the table its own text for a row, which is how a racemate shows both halves
+ const R=(lab,f,k)=>`<tr><td>${lab}</td>${cols.map(c=>{const o=k&&c.p.tbl&&c.p.tbl[k];
+  return `<td${c.sel?' class="sel"':''}>${o??(f(c)??'')}</td>`}).join('')}</tr>`;
  const tc=m=>m<10?n1(m)+' min':m<120?n0(m)+' min':n1(m/60)+' h';
  $('mth2').textContent=cols.length>1?'The drugs and models for this patient':'The model for this patient';
  $('mtbl').innerHTML=`<thead><tr><th></th>${cols.map(c=>`<th${c.sel?' class="sel"':''}>${c.lab}</th>`).join('')}</tr></thead><tbody>`
-  +R('Central volume V1, L',c=>n2(c.p.V1))+R('Fast peripheral volume V2, L',c=>n1(c.p.V2))+R('Slow peripheral volume V3, L',c=>c.p.V3?n0(c.p.V3):'—')
-  +R('Clearance, L/min',c=>n2(c.p.CL))+R('Intercompartmental clearances Q2 and Q3, L/min',c=>c.p.V3?n2(c.p.Q2)+', '+n2(c.p.Q3):n2(c.p.Q))
+  +R('Central volume V1, L',c=>n2(c.p.V1),'V1')+R('Fast peripheral volume V2, L',c=>n1(c.p.V2),'V2')
+  +R('Slow peripheral volume V3, L',c=>c.p.V3?n0(c.p.V3):'—','V3')
+  +R('Clearance, L/min',c=>n2(c.p.CL),'CL')
+  +R('Intercompartmental clearances Q2 and Q3, L/min',c=>c.p.V3?n2(c.p.Q2)+', '+n2(c.p.Q3):n2(c.p.Q),'Q')
   +R('ke0, per min',c=>c.p.ke0?n3(c.p.ke0):'none published')+R('Effect-site half-time, ln 2 ÷ ke0',c=>c.p.ke0?tf(Math.LN2/c.p.ke0):'—')
   +R('Peak after an instant bolus',c=>c.p.ke0?tf(tPeakBolus(c.p)):'—')
-  +R('Half-lives: fast, slow, terminal',c=>c.p.V3?rates(c.p).map(r=>tc(Math.LN2/r)).join(', '):'—')
+  +R('Half-lives: fast, slow, terminal',c=>c.p.V3&&c.p.k10?rates(c.p).map(r=>tc(Math.LN2/r)).join(', '):'—','hl')
   +(d.inf&&!d.inf.tci?R('Plasma steady state at the last rate',c=>c.S?nOp(d.inf.r/c.p.CL*CF(c.p))+' '+U:''):'')
   +(d.nb>0?R('First bolus peak in this schedule',c=>c.S?(c.S.bp?`${nOp(c.S.bp.ce)} at ${tf(c.S.bp.t)}`:'—'):''):'')
   +(any?R(`${E} when the last dose is in`,c=>c.S?nOp(c.S.ceStop):''):'')
