@@ -141,6 +141,31 @@ driver = r"""
  snap('propofol 2% syringe');
  await step('tci with rounding',()=>click('[data-p=tci]'));snap('TCI on a coarse pump');
  await step('pump off',()=>click('#pump'));
+ // Every drug that has a published pharmacodynamic model must actually be able to show it, and no
+ // drug without one may claim an effect site. Both of these were broken once and nothing noticed.
+ {const want=[['Propofol',true],['Midazolam',false],['Remimazolam',true],['Dexmedetomidine',true],
+   ['Ketamine (racemic)',true],['Morphine',false],['Methadone',true]];
+  await step('clean slate',()=>click('[data-p=induct]'));
+  for(const [name,shown] of want){
+   const add=[...document.querySelectorAll('#addDrug .chip')]
+     .find(e=>e.textContent.indexOf(name)>=0);
+   if(add){add.click();await settle()}
+   const i=[...document.querySelectorAll('#drugs .drug .dh b')].findIndex(e=>e.textContent===name);
+   if(i<0){L.push('  *** could not add '+name);continue}
+   const f=q('[data-main="'+i+'"]'); if(f){f.click();await settle()}
+   const sec=document.getElementById('eff'),isShown=!sec.hidden;
+   if(isShown!==shown)L.push('  *** '+name+' effect section '+(isShown?'shown':'HIDDEN')+', expected the opposite');
+   // the heavy dark line is the effect site; it must not be drawn for a drug that has none
+   const svg=(document.getElementById('cMain')||{innerHTML:''}).innerHTML;
+   const hasCeLine=/stroke="var\(--ink\)" stroke-width="2\.8"/.test(svg);
+   const shouldHave=!['Midazolam','Morphine','Methadone','Ketamine (racemic)'].includes(name);
+   if(hasCeLine!==shouldHave)
+     L.push('  *** '+name+' main chart '+(hasCeLine?'draws':'omits')+' an effect-site line, expected the opposite');
+   if(name==='Midazolam'&&!/Ramsay/.test(svg))L.push('  *** midazolam chart has no Ramsay lines');
+   const rm=[...document.querySelectorAll('#drugs .drug')][i];
+   const x=rm&&rm.querySelector('[data-rmd]'); if(x){x.click();await settle()}}
+  snap('every drug checked for its effect panel');}
+
  // methadone's enantiomers, genotype and QT
  await step('preset induct',()=>click('[data-p=induct]'));
  await step('add methadone',()=>{const b=[...document.querySelectorAll('#addDrug .chip')]

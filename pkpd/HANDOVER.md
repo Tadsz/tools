@@ -47,10 +47,18 @@ use Python for anything containing them.
 
 ## Checks
 
-`pkpd/tests/` — 66 model checks, 173 feature checks, 74 driven UI states, and a share
+`pkpd/tests/` — 66 model checks, 173 feature checks, 75 driven UI states, and a share
 round-trip. See the README there. Run all four before committing; they have caught
 every regression that mattered, including three cases where my own test was wrong and
 the model was right.
+
+Two traps worth knowing. The block between `// MODEL START` and `// MODEL END` is also
+the checks' API, so a helper that looks unused in `index.html` may be called only from
+`tests/mkfeat.py` — grep both before deleting one. And the UI checks are the only thing
+that can catch a model wired to nothing: Colin's three dexmedetomidine endpoints were
+implemented, tested at the model level, and unreachable on screen for months because
+the drug's entry listed no endpoints. `mkdrive.py` now asserts, for every drug, whether
+the effect panel should appear and whether the main chart may draw an effect-site line.
 
 ## What is left
 

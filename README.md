@@ -86,7 +86,7 @@ Marmarou's mono-exponential pressure–volume curve (J Neurosurg 1978, <https://
 
 CRRT effluent dose corrected for predilution and downtime, filtration fraction and drug clearance (unbound fraction × effective effluent), with definitions from Neri et al. (Crit Care 2016, <https://doi.org/10.1186/s13054-016-1489-9>); kinetic eGFR after Chen (J Am Soc Nephrol 2013, <https://doi.org/10.1681/ASN.2012070653>) with a CKD-EPI 2021 baseline (Inker et al., N Engl J Med 2021, <https://doi.org/10.1056/NEJMoa2102953>). For education and cross-checking, not a prescription.
 
-## propofol
+## pkpd
 
 Any schedule of a sedative and an opioid, through published population models, solved exactly with the matrix exponential rather than stepped. A dose row is a bolus (with its own injection time, so 200 mg over 10 s is the short infusion it really is), an infusion step (in whatever unit the pump is set in — mg/kg/h, mg/h, µg/kg/min, µg/h, ng/kg/min — running for a length or until a timestamp), or a target handed to a simulated target-controlled pump. Overlapping steps add, so stepped and tapered schemes can be built as they are given. Every drug is one linear system `dx/dt = Ax + bu`, which is what lets a three-compartment drug and a drug with two metabolites share a solver.
 

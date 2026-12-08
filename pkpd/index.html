@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Pharmacokinetics and pharmacodynamics of intravenous sedation: propofol, midazolam, remimazolam, dexmedetomidine and five opioids together, any schedule of boluses, infusion steps or target-controlled infusion, with body composition, kidney function and morphine's active metabolite.">
+<meta name="description" content="Pharmacokinetics and pharmacodynamics of intravenous sedation: propofol, midazolam, remimazolam, dexmedetomidine, ketamine and seven opioids together, on their own published models. Any schedule of boluses, infusion steps or target-controlled infusion; body composition and kidney function; active metabolites; propofol and midazolam modelled on each other; methadone as its two enantiomers.">
 <title>Sedative and opioid dosing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
@@ -470,6 +470,8 @@ function dexMoaa(ce,noise){
  let L=0;
  for(let k=0;k<5;k++){L+=DPD.moaa[k];out.push(1/(1+Math.exp(-(L+E))))}
  return out} // [Pr(<=0), Pr(<=1), Pr(<=2), Pr(<=3), Pr(<=4)]
+// Used by the checks rather than by the page: the chance of each score on its own, which has to
+// sum to 1 and is the easiest way to show the cumulative model is coherent.
 const dexMoaaBars=(ce,noise)=>{const c=dexMoaa(ce,noise);
  return [c[0],c[1]-c[0],c[2]-c[1],c[3]-c[2],c[4]-c[3],1-c[4]]}; // chance of each score, 0 to 5
 // Mean arterial pressure, Colin's equations 2 and 3 of the haemodynamic paper: hypotension at low
@@ -665,7 +667,6 @@ function methParams(pt){
 // not two contributions that can be added; each is what that enantiomer's concentration predicts on
 // its own. The page therefore shows them side by side and never sums them.
 const MQT={iR:405,sR:9.9/1000,iS:407,sS:19.2/1000};
-const qtOf=(c,which)=>which==='S'?MQT.iS+MQT.sS*c:MQT.iR+MQT.sR*c;
 
 // ---- propofol and midazolam change each other's kinetics ----------------------------------------
 // Two crossover studies in the same eight volunteers, from Leiden, measured the interaction in both
@@ -1369,13 +1370,13 @@ function concChart(fig,svg,x0,x1,rel,ov,oth,ymax,extra){ // plasma, effect site,
   hls:[...(CH.dyn?[]:[{v:L,c:'var(--acid)',lab:extra.hlLab?(CH.prop?'wake-up ':'')+nOp(L):''}]),...(extra.moreHls||[])],
   lines:[{pts:ov.map(q=>[q[0],q[1]]),c:'var(--alk)',w:1.8},...(wl?[wl]:[]),
    ...oth.map(o=>({pts:o.pts.map(q=>[q[0],q[2]]),c:COL[o.m],w:1.6,dash:'6 4'})),
-   ...(hasCe(st.hyp)?[{pts:ov.map(q=>[q[0],q[2]]),c:'var(--ink)',w:2.8}]:[])],
+   ...(hasCe(CH.mk)?[{pts:ov.map(q=>[q[0],q[2]]),c:'var(--ink)',w:2.8}]:[])],
   note:cpMax>ymax*1.02?`plasma peaks at ${nOp(cpMax)} ${CH.conc}`:'',...extra})}
 function drawMain(){if(!CH)return;const c=CH;
  concChart('fm','cMain',0,c.Tend,null,c.ov,c.oth.map(o=>({m:o.m,pts:o.ov})),c.ym,{hlLab:true,cpMax:c.cpMax,
   // the level of interest is drawn in its own colour, so skip a Ramsay line sitting on top of it
   ribbons:c.band?[{lo:c.band.lo,hi:c.band.hi,c:'var(--ink)'}]:[],
-  moreHls:st.hyp==='midaz'?RAMSAY.filter(r=>r[1]<c.ym&&Math.abs(r[1]-c.L)>c.ym*0.015).map(r=>({v:r[1],c:'var(--mute)',lab:'Ramsay '+r[0]})):[],
+  moreHls:c.mk==='midaz'?RAMSAY.filter(r=>r[1]<c.ym&&Math.abs(r[1]-c.L)>c.ym*0.015).map(r=>({v:r[1],c:'var(--mute)',lab:'Ramsay '+r[0]})):[],
   vls:c.S.T<c.Tend&&c.S.T>0?[{t:c.S.T,lab:c.lastLab,left:c.S.T>c.Tend*0.85}]:[],
   dots:[c.S.bp?{t:c.S.bp.t,v:c.S.bp.ce,c:'var(--ink)'}:null,c.onset!=null?{t:c.onset,v:c.Lof(c.onset),c:'var(--acid)',open:true}:null,
    c.ever&&Number.isFinite(c.S.wake)&&c.S.wake>0?{t:c.S.T+c.S.wake,v:c.Lof(c.S.T+c.S.wake),c:'var(--acid)',open:true}:null].filter(Boolean)})}
@@ -1480,7 +1481,7 @@ const HP={
  morphine:{wake:{min:1,max:300,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>20},
  pir:{wake:{min:1,max:300,s:1,d:0},effs:[],wakeLab:'Level of interest',def:()=>15},
  meth:{wake:{min:1,max:500,s:1,d:0},effs:['qt'],wakeLab:'Level of interest',def:()=>58},
- dex:{wake:{min:0.05,max:10,s:0.05,d:2},effs:[],wakeLab:'Level of interest',def:()=>0.43},
+ dex:{wake:{min:0.05,max:10,s:0.05,d:2},effs:['bis','moaa','haemo'],wakeLab:'Level of interest',def:()=>0.43},
  ketamine:{wake:{min:0.05,max:10,s:0.05,d:2},effs:['co'],wakeLab:'Level of interest',def:()=>0.62},
  esket:{wake:{min:0.05,max:10,s:0.05,d:2},effs:['co'],wakeLab:'Level of interest',def:()=>0.47}};
 const metDefs=p=>p.drug==='morphine'
@@ -1703,7 +1704,7 @@ function update(){
     ym2:niceMax(Math.max(E.map.emax,E.hr.emax,...mp,...hrr)*1.1),
     t:j*g.h,cp:g.cp[j],cm:g.cm[j],mapNow:mp[j],hrNow:hrr[j],coNow:co[j]}}}
  CH={d,L,L0,Lof,dyn,crAt,S:s,Tend,ov,ov1,ov2,oth,ym,ym1,ym2,z1,z2a,z2b,onset,ever,eff,cc,Dmax,infDur,band,
-  OT,MET,PM,lastLab,relLab,p,conc:hd.conc,prop,amtU:hd.amt,amtK:amtK(hd.cls)};
+  OT,MET,PM,lastLab,relLab,p,mk,conc:hd.conc,prop,amtU:hd.amt,amtK:amtK(hd.cls)};
 
  // A drug that is cleared quickly sends nearly everything to the eliminated pile within minutes, and
  // that pile then owns the axis and squashes the compartments flat. When it would, leave it off.
