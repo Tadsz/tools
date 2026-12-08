@@ -47,8 +47,8 @@ use Python for anything containing them.
 
 ## Checks
 
-`pkpd/tests/` — 66 model checks, 173 feature checks, 75 driven UI states, and a share
-round-trip. See the README there. Run all four before committing; they have caught
+`pkpd/tests/` — 66 model checks, 173 feature checks, 75 driven UI states, a panel sweep over
+every drug, and a share round-trip. See the README there. Run all four before committing; they have caught
 every regression that mattered, including three cases where my own test was wrong and
 the model was right.
 
@@ -58,7 +58,9 @@ the checks' API, so a helper that looks unused in `index.html` may be called onl
 that can catch a model wired to nothing: Colin's three dexmedetomidine endpoints were
 implemented, tested at the model level, and unreachable on screen for months because
 the drug's entry listed no endpoints. `mkdrive.py` now asserts, for every drug, whether
-the effect panel should appear and whether the main chart may draw an effect-site line.
+the effect panel should appear and whether the main chart may draw an effect-site line, and
+`mksweep.py` does the same exhaustively with expectations read out of the source. Both were
+confirmed against a copy with the bug put back, because a check that cannot fail is worthless.
 
 ## What is left
 
