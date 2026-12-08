@@ -26,7 +26,7 @@ Single-file interactive pages for intensive care teaching and practice, served w
 
 `.nojekyll` tells GitHub Pages to serve the files exactly as they are.
 
-Each page keeps its model between `// MODEL START` and `// MODEL END`, so the equations can be lifted out and tested on their own.
+Each page keeps its model between `// MODEL START` and `// MODEL END`, so the equations can be lifted out and tested on their own. `pkpd/tests/` does exactly that: four generators that build self-contained HTML check files from the page, covering the shared arithmetic, every drug model against the numbers its own paper printed, a long driven sequence of UI states, and the share-link round trip. `pkpd/HANDOVER.md` records the rules the page follows, the places where a source contradicts itself, and what is left to do.
 
 ## Previewing locally
 
