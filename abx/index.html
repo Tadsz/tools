@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ceftriaxone in the critically ill: continuous infusion against intermittent dosing, on a published population model with saturable albumin binding. Free and total concentration, time above MIC, EUCAST breakpoints by organism, and probability of target attainment.">
+<title>Antibiotic dosing in critical illness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the question is whether the free concentration stays above the MIC, and for how long.
+   Everything else on the page is in service of that one line. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--acid:light-dark(#d23a2c,#f0695b);--acid-s:light-dark(#f6d3cf,#4a211d);--alk:light-dark(#2463e0,#6f9cff);--alk-s:light-dark(#c9d9fb,#26407a);
+ --lac:light-dark(#c2410c,#fb923c);--on:light-dark(#ffffff,#0f1216);--grey:light-dark(#c9ced6,#4a525e);--track:light-dark(#e3e7ed,#2a313b);--ok:light-dark(#e6efe4,#1d2a1c);
+ --teal:light-dark(#0f766e,#2dd4bf);--teal-s:light-dark(#cce9e5,#14433e);--vio:light-dark(#7c3aed,#a78bfa);--fat:light-dark(#f2c48d,#7a4b1c)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(5vw,16px) 80px}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:30px 0 8px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 0 6px;text-transform:none}
+p{margin:0 0 12px}
+a{color:var(--alk)}
+.lead{color:var(--mute);max-width:72ch;margin-bottom:22px}
+.back{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:14px}
+.back:hover{color:var(--alk)}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:26px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.ctl{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:16px}
+.f{margin:0 0 14px}
+.fr{display:flex;align-items:center;gap:8px}
+.lab{flex:1;font-size:14px;font-weight:500}
+.u{font-size:12px;color:var(--mute);min-width:62px}
+input[type=number]{width:78px;font:inherit;font-size:14px;padding:5px 7px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--alk)}
+select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.ref{font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font:inherit;font-size:13px;padding:6px 11px;border:1px solid var(--rule);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.cell{padding:11px 13px;border-right:1px solid var(--rule)}
+.cell:last-child{border-right:0}
+.cell b{display:block;font:500 21px/1.15 "IBM Plex Serif",Georgia,serif}
+.cell span{font-size:12.5px;color:var(--mute);display:block;margin-top:2px}
+.verdict{font-size:17px;font-weight:500;margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--rule)}
+.verdict.bad{background:var(--acid-s);border-color:var(--acid)}
+.verdict.good{background:var(--ok)}
+.fig{position:relative;width:100%;height:330px;border:1px solid var(--rule);border-radius:12px;background:var(--bg)}
+.fig.sm{height:250px}
+.fig svg{width:100%;height:100%;display:block}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mute);margin:8px 0 2px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.key b{display:inline-block;width:16px;border-top:2.5px solid;margin-right:5px;vertical-align:4px}
+.key b.d{border-top-style:dashed}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.note{font-size:13.5px;color:var(--mute);max-width:78ch}
+.warn{background:var(--acid-s);border:1px solid var(--acid);border-radius:12px;padding:12px 14px;font-size:14px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+details.about{border:1px solid var(--rule);border-radius:12px;padding:10px 14px;margin:16px 0;background:var(--panel)}
+details.about summary{cursor:pointer;font-weight:500}
+details.about li{margin-bottom:10px;font-size:14px}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--mute)}
+footer p{margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="../">← All tools</a>
+<h1>Antibiotic dosing in critical illness</h1>
+<p class="lead">Ceftriaxone is given once a day because its half-life is long. That reasoning is about <i>total</i> drug, and what kills bacteria is the free fraction. Ceftriaxone is 85–95% bound to albumin, that binding saturates, and critical illness moves both albumin and renal clearance — so the free trough can sit below the MIC long before the next dose is due. This page runs a published ICU population model and asks one question: does the free concentration stay above the MIC, and for how long.</p>
+
+<div class="grid">
+ <section class="ctl" aria-label="Inputs">
+  <h3>Patient</h3>
+  <div id="f-p"></div>
+
+  <h3>Regimen</h3>
+  <select id="reg" aria-label="Dosing regimen"></select>
+  <div class="ref" id="regRef"></div>
+
+  <h3>Organism and MIC</h3>
+  <select id="bug" aria-label="Organism"></select>
+  <div class="f" style="margin-top:10px">
+   <div class="fr"><label class="lab" for="mic-n">MIC</label>
+    <input type="number" id="mic-n" inputmode="decimal" min="0.016" max="64" step="0.016"><span class="u">mg/L</span></div>
+   <input type="range" id="mic-r" min="0" max="12" step="1" aria-label="MIC, doubling dilutions">
+   <div class="ref" id="bugRef"></div>
+  </div>
+
+  <h3>Target</h3>
+  <select id="tgt" aria-label="Pharmacodynamic target"></select>
+  <div class="ref" id="tgtRef"></div>
+ </section>
+
+ <section aria-label="Results">
+  <div class="strip" id="strip"></div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+
+  <h2 id="mainH">Free and total concentration</h2>
+  <div class="fig" id="fm"><svg id="cMain" role="img" aria-label="Free and total ceftriaxone concentration over time"></svg></div>
+  <div class="key" id="key"></div>
+  <p class="note" id="mainNote"></p>
+
+  <div id="warnw"></div>
+
+  <h2>Every regimen, this patient</h2>
+  <div class="scroll"><table id="cmp"></table></div>
+  <p class="note" id="cmpNote"></p>
+
+  <h2>Probability of target attainment</h2>
+  <div class="two">
+   <div><h3>Against MIC, at this patient's renal function</h3>
+    <div class="fig sm" id="fp1"><svg id="cP1" role="img" aria-label="Probability of target attainment against MIC"></svg></div></div>
+   <div><h3>Against creatinine clearance, at this MIC</h3>
+    <div class="fig sm" id="fp2"><svg id="cP2" role="img" aria-label="Probability of target attainment against creatinine clearance"></svg></div></div>
+  </div>
+  <div class="key" id="ptaKey"></div>
+  <p class="note" id="ptaNote"></p>
+
+  <h2>How bound it is</h2>
+  <div class="fig sm" id="fb"><svg id="cB" role="img" aria-label="Unbound fraction against total concentration"></svg></div>
+  <p class="note" id="bindNote"></p>
+
+  <details class="about"><summary>What this page assumes, and where it stops</summary>
+   <ul>
+    <li><b>One model, one drug, so far.</b> Everything here is Leegwater and colleagues' population model of unbound ceftriaxone in 55 ICU patients at the Haga hospital in The Hague. Its NONMEM control stream is published in the author's Leiden dissertation, so the page implements the model as written rather than as described: a one-compartment system in the <i>unbound</i> concentration, clearance scaled to creatinine clearance and weight, and protein binding applied on top as an output. Nothing is averaged with another study and nothing is extrapolated to another antibiotic.</li>
+    <li><b>Binding is saturable, and that is the point.</b> Bound concentration is B<sub>max</sub>·C<sub>u</sub>/(K<sub>D</sub> + C<sub>u</sub>) with B<sub>max</sub> 113 mg/L and K<sub>D</sub> 11.5 mg/L, and B<sub>max</sub> moves linearly with albumin: 1 + 0.0399 × (albumin − 29 g/L). At 20 g/L of albumin the binding capacity is 64% of the model's reference; at 40 g/L it is 144%. Because binding saturates, the unbound <i>fraction</i> is not a constant — it rises as the total concentration rises, which is why a bolus is proportionally freer at its peak than at its trough.</li>
+    <li><b>The volume differs between the two arms, and the authors call that an artefact.</b> The model multiplies the volume of distribution by 2.5 when ceftriaxone is given intermittently. Leegwater and colleagues attribute this to their sampling — two samples, at 10 and 22 hours, with the volume for the continuous arm calculated from measurements at steady state — and say the conclusions of their simulations were not influenced by it. The page uses the published value because that is what was fitted, but it flatters intermittent peaks and troughs both, and anyone reading a bolus curve here should know the volume underneath it is not measured the same way as the continuous one.</li>
+    <li><b>Creatinine clearance is Cockcroft–Gault, and that is a limitation the authors name.</b> Clearance is 6.79 L/h × (CL<sub>cr</sub> × 70/weight ÷ 76.1) × (weight/70)<sup>0.75</sup>. The renal term is normalised to weight first, to stop the weight inside Cockcroft–Gault from being counted twice. An estimate of renal function from serum creatinine is a poor instrument in critical illness, particularly early, and the paper says so.</li>
+    <li><b>The breakpoints are EUCAST, not a local antibiogram.</b> Organism MICs offered here are the EUCAST v15.0 clinical breakpoints valid from January 2025, and a breakpoint is not a measured MIC: it is the line between susceptible and resistant, so using it asks the hardest question the category allows. Three organisms are on the list precisely because ceftriaxone has <i>no</i> breakpoint against them. EUCAST breakpoints also assume a dose; theirs for ceftriaxone is 2 g once daily, with 2 g twice daily or 4 g once daily as the high dose.</li>
+    <li><b>Target attainment is this model's own variability, not the world's.</b> The probability curves resample clearance, volume and B<sub>max</sub> from the log-normal between-patient variances the paper reports (53.3%, 49.8% and 25.1% as standard deviations on the log scale) with a fixed seed, and ask how many of 1000 virtual patients hold the target. That is uncertainty <i>within</i> one 55-patient model from one hospital. It is not a confidence interval on the model itself, and it cannot tell you whether the model transfers to your unit.</li>
+    <li><b>What a time above MIC does not include.</b> The target is a pharmacokinetic surrogate. It says nothing about source control, about whether the drug reaches the site of infection, about inoculum, about renal replacement therapy — which was an exclusion criterion in this study — or about whether continuous infusion changes outcomes. The one randomised ICU trial of continuous against once-daily ceftriaxone, 57 patients, found no significant difference in cure on intention to treat.</li>
+   </ul>
+  </details>
+ </section>
+</div>
+
+<footer>
+ <p><b>Pharmacokinetics.</b> Leegwater E, Kraaijenbrink BVC, Moes DJAR, Purmer IM, Wilms EB. Population pharmacokinetics of ceftriaxone administered as continuous or intermittent infusion in critically ill patients. <i>J Antimicrob Chemother</i> 2020;75:1554–8 (<a href="https://doi.org/10.1093/jac/dkaa067">doi</a>). The model code and the extended modelling description are Supplements S2 and S3 of Chapter 3 of E. Leegwater, <i>Clinical pharmacology of antimicrobials</i>, Leiden dissertation 2024, open access (<a href="https://hdl.handle.net/1887/4108512">hdl 1887/4108512</a>).</p>
+ <p><b>Breakpoints.</b> EUCAST Clinical Breakpoint Tables v. 15.0, valid from 2025-01-01 (<a href="https://www.eucast.org/clinical_breakpoints">eucast.org</a>).</p>
+ <p><b>Clinical context.</b> The randomised pilot of continuous against once-daily ceftriaxone in intensive care is Roberts JA, Boots R, Rickard CM <i>et al.</i>, <i>J Antimicrob Chemother</i> 2007;59:285–91 (<a href="https://doi.org/10.1093/jac/dkl478">doi</a>). Comparable Dutch work on cefotaxime is Aardema H, Bult W, van Hateren K <i>et al.</i>, <i>J Antimicrob Chemother</i> 2020;75:441–8 (<a href="https://doi.org/10.1093/jac/dkz463">doi</a>).</p>
+ <p>For teaching and for checking your own reasoning. Not a prescription, and not a substitute for measuring a concentration when one can be measured.</p>
+</footer>
+</div>
+
+<script>
+{
+// MODEL START
+// Units: hours, litres, mg, mg/L. One drug so far, so the model is written plainly rather than
+// generalised; the shape it has to keep for the next antibiotic is: parameters from a patient, a
+// regimen expanded into infusion segments, a concentration-time curve, and a target read off it.
+
+// ---- Leegwater 2020, exactly as the control stream in Supplement S3 of the dissertation ---------
+//   CLCRst = (CLCR*(70/WT))/76.1 * 6.79        CL = CLCRst * (WT/70)**0.75
+//   V      = 30.3 * VINT * (WT/70)**1          VINT = 2.5 when given intermittently
+//   CU     = A/V                                the compartment holds the UNBOUND concentration
+//   BMAX   = 113,  ALBBMAX = 1 + 0.0399*(alb-29),  KD = 11.5
+//   CBOUND = BMAX*ALBBMAX*CU/(KD+CU)            CTOT = CU + CBOUND
+// The binding sits on the output, not inside the differential equation, so the kinetics stay linear
+// and a one-compartment solution is exact. That is the published structure, not a simplification
+// made here: bound drug is a derived quantity and is not carried as mass.
+const CEF={cl:6.79,clcrRef:76.1,wtRef:70,v:30.3,vInt:2.5,bmax:113,albSlope:0.0399,albRef:29,kd:11.5,
+ iivCL:0.533,iivV:0.498,iivBmax:0.251}; // between-patient SD on the log scale, from table 1
+const cefParams=pt=>{
+ const wt=Math.max(30,pt.wt),clcr=Math.max(0,pt.clcr);
+ const clcrSt=(clcr*(CEF.wtRef/wt))/CEF.clcrRef*CEF.cl;
+ return {CL:clcrSt*Math.pow(wt/CEF.wtRef,0.75),
+         V:CEF.v*(pt.intermittent?CEF.vInt:1)*(wt/CEF.wtRef),
+         bmax:CEF.bmax*(1+CEF.albSlope*(pt.alb-CEF.albRef)),kd:CEF.kd}};
+// total from unbound, and unbound from total by inverting the same curve
+const bound=(p,cu)=>p.bmax*cu/(p.kd+cu);
+const totalOf=(p,cu)=>cu+bound(p,cu);
+const fuOf=(p,cu)=>cu<=0?1:cu/totalOf(p,cu);
+// C_tot = C_u + Bmax*C_u/(KD+C_u) is a quadratic in C_u; the positive root is the only physical one
+const freeOf=(p,ct)=>{if(ct<=0)return 0;
+ const b=p.bmax+p.kd-ct,c=-p.kd*ct;
+ return (-b+Math.sqrt(b*b-4*c))/2};
+
+// ---- a regimen is a list of constant-rate infusion windows over 0..H hours ----------------------
+// Every regimen here is built the same way so that a bolus and a continuous infusion differ only in
+// the width of the window, which is the comparison the page exists to make.
+const REG={
+ q24:{n:'2 g every 24 h, over 30 min',dose:2000,every:24,mins:30,load:0,int:true},
+ q12:{n:'2 g every 12 h, over 30 min',dose:2000,every:12,mins:30,load:0,int:true},
+ q12_1g:{n:'1 g every 12 h, over 30 min',dose:1000,every:12,mins:30,load:0,int:true},
+ q8:{n:'2 g every 8 h, over 30 min',dose:2000,every:8,mins:30,load:0,int:true},
+ ext:{n:'2 g every 12 h, over 4 h',dose:2000,every:12,mins:240,load:0,int:true},
+ ci2:{n:'500 mg load, then 2 g over 24 h',dose:2000,every:24,mins:1440,load:500,int:false},
+ ci4:{n:'500 mg load, then 4 g over 24 h',dose:4000,every:24,mins:1440,load:500,int:false},
+ ci2n:{n:'2 g over 24 h, no loading dose',dose:2000,every:24,mins:1440,load:0,int:false}};
+const REGK=Object.keys(REG);
+function segments(r,H){ // [{a,b,rate mg/h}] over 0..H hours
+ const out=[];
+ if(r.load>0)out.push({a:0,b:0.5,rate:r.load/0.5}); // a loading dose runs over 30 min
+ const w=r.mins/60;
+ for(let t=0;t<H-1e-9;t+=r.every){
+  const a=r.load>0&&r.mins>=1440?0.5:t; // a continuous infusion starts as the load finishes
+  const b=Math.min(H,(r.mins>=1440?t+r.every:t+w));
+  if(b>a)out.push({a:Math.max(a,t),b,rate:r.dose/((r.mins>=1440?r.every:w))});
+ }
+ return out}
+
+// ---- exact one-compartment solution over piecewise-constant input ------------------------------
+function curve(p,segs,H,n){
+ const k=p.CL/p.V,h=H/n,out=new Array(n+1);
+ let A=0,t=0;out[0]=[0,0];
+ const rateAt=u=>{let r=0;for(const s of segs)if(u>=s.a-1e-12&&u<s.b-1e-12)r+=s.rate;return r};
+ for(let i=1;i<=n;i++){
+  // step across any segment boundary inside this interval so the input really is constant
+  let u=t,rem=h;
+  while(rem>1e-12){
+   let nxt=t+h;
+   for(const s of segs){if(s.a>u+1e-12&&s.a<nxt)nxt=s.a;if(s.b>u+1e-12&&s.b<nxt)nxt=s.b}
+   const dt=Math.min(rem,nxt-u),R=rateAt(u+dt/2),e=Math.exp(-k*dt);
+   A=A*e+(k>0?R/k*(1-e):R*dt);u+=dt;rem-=dt;
+  }
+  t+=h;out[i]=[t,A/p.V];
+ }
+ return out} // [hour, unbound concentration mg/L]
+
+// ---- the target --------------------------------------------------------------------------------
+// Time above MIC for a beta-lactam is a free-drug target. 100% fT>MIC is the aggressive one used in
+// the critically ill; 50% is nearer the classic cephalosporin target; the 4xMIC variants ask for a
+// margin above the breakpoint rather than a touch of it.
+const TGT={
+ t100:{n:'100% of the interval above the MIC',frac:1,mult:1},
+ t50:{n:'50% of the interval above the MIC',frac:0.5,mult:1},
+ t100x4:{n:'100% of the interval above 4 × MIC',frac:1,mult:4},
+ t50x4:{n:'50% of the interval above 4 × MIC',frac:0.5,mult:4}};
+// the fraction of the last full dosing interval spent above a threshold
+function fracAbove(c,thr,from,to){
+ let above=0,tot=0;
+ for(let i=1;i<c.length;i++){
+  const t0=c[i-1][0],t1=c[i][0];if(t1<=from||t0>=to)continue;
+  const a=Math.max(t0,from),b=Math.min(t1,to),w=b-a;if(w<=0)continue;
+  tot+=w;if((c[i-1][1]+c[i][1])/2>=thr)above+=w;
+ }
+ return tot>0?above/tot:0}
+
+// ---- between-patient variability, for target attainment ----------------------------------------
+// A fixed seed so the curves do not shimmer between redraws.
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+ t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function normals(rnd,n){const o=[];for(let i=0;i<n;i+=2){
+ const u=Math.max(1e-12,rnd()),v=rnd(),r=Math.sqrt(-2*Math.log(u));
+ o.push(r*Math.cos(2*Math.PI*v));o.push(r*Math.sin(2*Math.PI*v))}return o.slice(0,n)}
+function pta(pt,regKey,mic,tgt,N){
+ const r=REG[regKey],rnd=mulberry(20200304),H=48,n=192;
+ const base=cefParams({...pt,intermittent:r.int});
+ let hit=0;
+ for(let i=0;i<N;i++){
+  const z=normals(rnd,3);
+  const p={CL:base.CL*Math.exp(CEF.iivCL*z[0]),V:base.V*Math.exp(CEF.iivV*z[1]),
+           bmax:base.bmax*Math.exp(CEF.iivBmax*z[2]),kd:base.kd};
+  const c=curve(p,segments(r,H),H,n);
+  const last=H-r.every;
+  if(fracAbove(c,mic*tgt.mult,last,H)+1e-9>=tgt.frac)hit++;
+ }
+ return hit/N}
+
+// ---- EUCAST v15.0 clinical breakpoints for ceftriaxone, valid from 2025-01-01 -------------------
+// S is the concentration at or below which an organism is called susceptible. A breakpoint is not a
+// measured MIC; it is the hardest MIC the susceptible category allows, which is why using it is a
+// deliberately unforgiving question. Three entries have no breakpoint at all, and they are on the
+// list because that is the most useful thing to know about them.
+const BUGS=[
+ {k:'ent',n:'Enterobacterales',s:1,r:2,pg:'p19'},
+ {k:'entm',n:'Enterobacterales, meningitis',s:1,r:1,pg:'p19'},
+ {k:'pneu',n:'Streptococcus pneumoniae',s:0.5,r:2,pg:'p53'},
+ {k:'pneum',n:'S. pneumoniae, endocarditis or meningitis',s:0.5,r:0.5,pg:'p53'},
+ {k:'vir',n:'Viridans group streptococci',s:0.5,r:0.5,pg:'p60'},
+ {k:'hi',n:'Haemophilus influenzae',s:0.125,r:0.125,pg:'p65'},
+ {k:'mcat',n:'Moraxella catarrhalis',s:1,r:2,pg:'p71'},
+ {k:'nm',n:'Neisseria meningitidis',s:0.125,r:0.125,pg:'p79'},
+ {k:'sa',n:'Staphylococcus spp.',s:null,r:null,note:'inferred',pg:'p37'},
+ {k:'psa',n:'Pseudomonas spp.',s:null,r:null,note:'none',pg:'p25'},
+ {k:'aci',n:'Acinetobacter spp.',s:null,r:null,note:'none',pg:'p32'},
+ {k:'efm',n:'Enterococcus spp.',s:null,r:null,note:'none',pg:'p43'},
+ {k:'cust',n:'A measured MIC of my own',s:null,r:null,note:'custom'}];
+const MICS=[0.016,0.032,0.064,0.125,0.25,0.5,1,2,4,8,16,32,64];
+// MODEL END
+
+// ---- numbers -----------------------------------------------------------------------------------
+const $=id=>document.getElementById(id);
+const fx=(x,d)=>{const v=Math.abs(x)<0.5*10**-d?0:x;return(v<0?'−':'')+Math.abs(v).toFixed(d)};
+const n0=x=>fx(x,0),n1=x=>fx(x,1),n2=x=>fx(x,2),n3=x=>fx(x,3);
+const nC=x=>x>=100?n0(x):x>=10?n1(x):x>=1?n2(x):n3(x);
+const nAx=x=>x===0?'0':x>=10?n0(x):x>=1?n1(x):x>=0.1?n2(x):n3(x);
+const pct=x=>n0(100*x)+'%';
+const hm=h=>{const m=Math.round(h*60);return m<60?m+' min':(m%60===0?(m/60)+' h':Math.floor(m/60)+' h '+(m%60)+' min')};
+
+const F={wt:{l:'Weight',u:'kg',min:35,max:200,s:1,d:0},
+ clcr:{l:'Creatinine clearance',u:'mL/min',min:0,max:200,s:5,d:0},
+ alb:{l:'Albumin',u:'g/L',min:10,max:50,s:1,d:0}};
+const st={wt:75,clcr:90,alb:25,reg:'q24',bug:'ent',mic:1,tgt:'t100'};
+
+$('f-p').innerHTML=Object.entries(F).map(([k,f])=>`<div class="f"><div class="fr">`
+ +`<label class="lab" for="${k}-n">${f.l}</label>`
+ +`<input type="number" id="${k}-n" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.s}">`
+ +`<span class="u">${f.u}</span></div>`
+ +`<input type="range" id="${k}-r" min="${f.min}" max="${f.max}" step="${f.s}" aria-label="${f.l}">`
+ +`<div class="ref" id="${k}-ref"></div></div>`).join('');
+$('reg').innerHTML=REGK.map(k=>`<option value="${k}">${REG[k].n}</option>`).join('');
+$('bug').innerHTML=BUGS.map(b=>`<option value="${b.k}">${b.n}</option>`).join('');
+$('tgt').innerHTML=Object.entries(TGT).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
+
+const sync=()=>{for(const k of Object.keys(F)){$(k+'-r').value=st[k];
+  const n=$(k+'-n');if(document.activeElement!==n)n.value=st[k]}
+ $('reg').value=st.reg;$('bug').value=st.bug;$('tgt').value=st.tgt;
+ const mi=MICS.reduce((b,v,i)=>Math.abs(v-st.mic)<Math.abs(MICS[b]-st.mic)?i:b,0);
+ $('mic-r').value=mi;if(document.activeElement!==$('mic-n'))$('mic-n').value=st.mic};
+for(const k of Object.keys(F)){
+ const r=$(k+'-r'),n=$(k+'-n');
+ const set=v=>{st[k]=Math.min(F[k].max,Math.max(F[k].min,v));sync();draw()};
+ r.addEventListener('input',()=>set(+r.value));
+ n.addEventListener('input',()=>{const v=parseFloat(n.value);if(Number.isFinite(v))set(v)})}
+$('reg').addEventListener('input',()=>{st.reg=$('reg').value;draw()});
+$('tgt').addEventListener('input',()=>{st.tgt=$('tgt').value;draw()});
+$('bug').addEventListener('input',()=>{st.bug=$('bug').value;
+ const b=BUGS.find(x=>x.k===st.bug);if(b&&b.s)st.mic=b.s;sync();draw()});
+$('mic-r').addEventListener('input',()=>{st.mic=MICS[+$('mic-r').value];st.bug='cust';sync();draw()});
+$('mic-n').addEventListener('input',()=>{const v=parseFloat($('mic-n').value);
+ if(Number.isFinite(v)&&v>0){st.mic=v;st.bug='cust';$('bug').value='cust';draw()}});
+
+// ---- charts ------------------------------------------------------------------------------------
+const niceStep=(m,n)=>{const raw=m/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;
+ return (f<=1?1:f<=2?2:f<=5?5:10)*p};
+const niceMax=m=>{const s=niceStep(m,4);return Math.max(s,Math.ceil(m/s-1e-9)*s)};
+function chart(o){
+ const fig=$(o.fig),svg=$(o.svg),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+ const m={l:52,r:14,t:12,b:34},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const X=v=>m.l+iw*(v-o.x0)/(o.x1-o.x0),Y=v=>m.t+ih*(1-(o.log?(Math.log10(Math.max(v,o.ymin))-Math.log10(o.ymin))/(Math.log10(o.ymax)-Math.log10(o.ymin)):v/o.ymax));
+ let s='';
+ for(const b of o.ybands||[])s+=`<rect x="${m.l}" width="${iw}" y="${Y(b.b)}" height="${Math.max(0,Y(b.a)-Y(b.b))}" fill="${b.c}"/>`;
+ const yt=o.log?o.yticks:[];
+ if(!o.log){const st2=niceStep(o.ymax,4);for(let v=0;v<=o.ymax+1e-9;v+=st2)yt.push(v)}
+ for(const v of yt)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/>`
+  +`<text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${o.ylab?o.ylab(v):nAx(v)}</text>`;
+ for(const t of o.xticks)s+=`<text x="${X(t.v)}" y="${H-m.b+15}" text-anchor="middle" font-size="11" fill="var(--mute)">${t.l}</text>`;
+ s+=`<text x="${W-m.r}" y="${H-3}" text-anchor="end" font-size="11" fill="var(--mute)">${o.xl}</text>`;
+ s+=`<text transform="translate(11 ${m.t+ih/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--mute)">${o.yl}</text>`;
+ for(const b of o.bands||[])s+=`<rect x="${X(b.a)}" y="${m.t+ih-5}" width="${Math.max(1.5,X(b.b)-X(b.a))}" height="5" fill="var(--alk-s)"/>`;
+ for(const h of o.hls||[]){s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(h.v)}" y2="${Y(h.v)}" stroke="${h.c}" stroke-dasharray="5 4"/>`;
+  if(h.lab){const left=h.at==='start';
+   s+=`<text x="${left?m.l+6:W-m.r-2}" y="${Math.max(m.t+10,Y(h.v)-5)}" text-anchor="${left?'start':'end'}" font-size="11" fill="${h.c}">${h.lab}</text>`}}
+ s+=`<clipPath id="cp${o.svg}"><rect x="${m.l}" y="${m.t-2}" width="${iw}" height="${ih+2}"/></clipPath><g clip-path="url(#cp${o.svg})">`;
+ for(const l of o.lines)if(l.pts.length)s+=`<polyline fill="none" stroke="${l.c}" stroke-width="${l.w}"`
+  +`${l.dash?` stroke-dasharray="${l.dash}"`:''} stroke-linejoin="round" points="`
+  +l.pts.map(([a,b])=>X(a).toFixed(1)+','+Y(b).toFixed(1)).join(' ')+`"/>`;
+ s+='</g>';
+ svg.innerHTML=s}
+
+// ---- draw --------------------------------------------------------------------------------------
+let CH=null;
+function compute(){
+ const reg=REG[st.reg],H=48;
+ const pt={wt:st.wt,clcr:st.clcr,alb:st.alb,intermittent:reg.int};
+ const p=cefParams(pt),segs=segments(reg,H),c=curve(p,segs,H,576);
+ const tgt=TGT[st.tgt],thr=st.mic*tgt.mult;
+ const last=H-reg.every;
+ const frac=fracAbove(c,thr,last,H);
+ const win=c.filter(q=>q[0]>=last-1e-9);
+ const cmin=Math.min(...win.map(q=>q[1])),cmax=Math.max(...win.map(q=>q[1]));
+ return {reg,H,pt,p,segs,c,tgt,thr,last,frac,cmin,cmax,
+  tot:c.map(q=>[q[0],totalOf(p,q[1])]),
+  fuMin:fuOf(p,cmax),fuMax:fuOf(p,cmin)}}
+
+function draw(){
+ const d=compute();CH=d;
+ const {p,c,tot,reg,tgt,thr,frac,cmin,cmax}=d;
+ const hit=frac+1e-9>=tgt.frac;
+ const bug=BUGS.find(b=>b.k===st.bug);
+
+ // strip
+ $('strip').innerHTML=[
+  ['<b>'+pct(frac)+'</b>','of the interval above '+(tgt.mult>1?tgt.mult+' × ':'')+'MIC'],
+  ['<b>'+nC(cmin)+'</b>','mg/L free at the trough'],
+  ['<b>'+nC(cmax)+'</b>','mg/L free at the peak'],
+  ['<b>'+n1(p.CL)+'</b>','L/h unbound clearance'],
+  ['<b>'+n1(p.V)+'</b>','L volume of distribution']
+ ].map(([a,b])=>`<div class="cell">${a}<span>${b}</span></div>`).join('');
+
+ const v=$('verdict');
+ v.className='verdict '+(hit?'good':'bad');
+ v.textContent=hit
+  ?`Target met: free ceftriaxone stays above ${nC(thr)} mg/L for ${pct(frac)} of the interval, and the trough is ${nC(cmin)} mg/L.`
+  :`Target missed: free ceftriaxone is above ${nC(thr)} mg/L for only ${pct(frac)} of the interval. It falls to ${nC(cmin)} mg/L, which is ${cmin<thr?n1(thr/Math.max(cmin,1e-9))+' times under the threshold':'below the target fraction'}.`;
+
+ // main chart
+ const ymax=niceMax(Math.max(...tot.map(q=>q[1]),thr*1.3)*1.08);
+ chart({fig:'fm',svg:'cMain',x0:0,x1:d.H,ymax,yl:'mg/L',xl:'hours',
+  xticks:[0,6,12,18,24,30,36,42,48].map(v=>({v,l:String(v)})),
+  bands:d.segs.map(s=>({a:s.a,b:s.b})),
+  hls:[{v:thr,c:'var(--acid)',at:'start',lab:(tgt.mult>1?tgt.mult+' × ':'')+'MIC '+nC(thr)+' mg/L'}],
+  lines:[{pts:tot,c:'var(--grey)',w:1.8},{pts:c,c:'var(--alk)',w:2.6}]});
+ $('key').innerHTML='<span><b style="border-color:var(--alk)"></b>free, C<sub>u</sub></span>'
+  +'<span><b style="border-color:var(--grey)"></b>total</span>'
+  +'<span><b class="d" style="border-color:var(--acid)"></b>the threshold</span>'
+  +'<span><i style="background:var(--alk-s)"></i>infusion running</span>';
+ $('mainNote').textContent=`Over the last full interval the free concentration runs between `
+  +`${nC(cmin)} and ${nC(cmax)} mg/L, and the unbound fraction with it, from ${pct(d.fuMin)} at the peak `
+  +`down to ${pct(d.fuMax)} at the trough — binding saturates, so the drug is proportionally freer when `
+  +`there is more of it. Clearance here is ${n1(p.CL)} L/h and the volume ${n1(p.V)} L`
+  +(reg.int?`, which includes the 2.5-fold factor the model applies to intermittent dosing and the authors call a sampling artefact.`:`.`);
+
+ // comparison table
+ const rows=REGK.map(k=>{
+  const r=REG[k],pp=cefParams({...d.pt,intermittent:r.int}),sg=segments(r,d.H);
+  const cc=curve(pp,sg,d.H,576),lastT=d.H-r.every;
+  const f=fracAbove(cc,thr,lastT,d.H);
+  const w=cc.filter(q=>q[0]>=lastT-1e-9);
+  return {k,r,f,min:Math.min(...w.map(q=>q[1])),max:Math.max(...w.map(q=>q[1])),
+   g:r.dose*(24/r.every)/1000}});
+ $('cmp').innerHTML='<thead><tr><th>Regimen</th><th>g per day</th><th>Free trough</th>'
+  +'<th>Free peak</th><th>Above threshold</th><th>Target</th></tr></thead><tbody>'
+  +rows.map(x=>`<tr${x.k===st.reg?' style="font-weight:600"':''}><td>${x.r.n}</td>`
+   +`<td>${n1(x.g)}</td><td>${nC(x.min)}</td><td>${nC(x.max)}</td>`
+   +`<td>${pct(x.f)}</td><td>${x.f+1e-9>=tgt.frac?'met':'missed'}</td></tr>`).join('')
+  +'</tbody>';
+ const met=rows.filter(x=>x.f+1e-9>=tgt.frac);
+ const cheapest=met.sort((a,b)=>a.g-b.g)[0];
+ $('cmpNote').textContent=met.length===0
+  ?`No regimen on this list reaches ${tgt.n.toLowerCase()} at an MIC of ${nC(st.mic)} mg/L in this patient. That is the model telling you the question is the wrong one: either the organism is out of range for ceftriaxone, or renal clearance is high enough that another agent is the answer.`
+  :`${met.length} of ${rows.length} reach the target. The least drug that does it is ${cheapest.r.n.toLowerCase()}, at ${n1(cheapest.g)} g a day. Thresholds are per interval, so a shorter interval is a different question, not an easier one.`;
+
+ // PTA
+ const N=400;
+ const ptaByMic=k=>MICS.map(mv=>[Math.log2(mv),pta(d.pt,k,mv,tgt,N)]);
+ const show=['q24','q12','ci2'];
+ chart({fig:'fp1',svg:'cP1',x0:Math.log2(MICS[0]),x1:Math.log2(MICS[MICS.length-1]),ymax:1,
+  yl:'probability',xl:'MIC, mg/L',ylab:v=>n0(v*100)+'%',
+  xticks:MICS.filter((_,i)=>i%2===0).map(v=>({v:Math.log2(v),l:v<1?String(v):n0(v)})),
+  hls:[{v:0.9,c:'var(--mute)',lab:'90%'},{v:0,c:'transparent'}],
+  lines:show.map((k,i)=>({pts:ptaByMic(k),c:[ 'var(--acid)','var(--lac)','var(--teal)'][i],w:2.2}))});
+ const CLS=[0,15,30,45,60,75,90,105,120,140,160,180];
+ const ptaByClcr=k=>CLS.map(cv=>[cv,pta({...d.pt,clcr:cv},k,st.mic,tgt,N)]);
+ chart({fig:'fp2',svg:'cP2',x0:0,x1:180,ymax:1,yl:'probability',xl:'creatinine clearance, mL/min',
+  ylab:v=>n0(v*100)+'%',xticks:[0,30,60,90,120,150,180].map(v=>({v,l:String(v)})),
+  hls:[{v:0.9,c:'var(--mute)',lab:'90%'}],
+  lines:show.map((k,i)=>({pts:ptaByClcr(k),c:['var(--acid)','var(--lac)','var(--teal)'][i],w:2.2}))});
+ $('ptaKey').innerHTML=show.map((k,i)=>`<span><b style="border-color:${['var(--acid)','var(--lac)','var(--teal)'][i]}"></b>${REG[k].n}</span>`).join('')
+  +'<span><b class="d" style="border-color:var(--mute)"></b>90%</span>';
+ $('ptaNote').textContent=`Each point resamples ${N} virtual patients from this model's own between-patient `
+  +`variability — clearance, volume and Bₘₐₓ — holding weight at ${n0(st.wt)} kg and albumin at `
+  +`${n0(st.alb)} g/L. The left panel sweeps the MIC at a creatinine clearance of ${n0(st.clcr)} mL/min; the right `
+  +`sweeps renal function at an MIC of ${nC(st.mic)} mg/L. Ninety per cent is the line the paper used to call a `
+  +`regimen sufficient. The curves move with the target you choose above, which is the honest way to see how much `
+  +`of this argument is the drug and how much is the definition.`;
+
+ // binding
+ const bx=[];for(let i=0;i<=120;i++){const ct=i*4;bx.push([ct,ct>0?fuOf(p,freeOf(p,ct)):fuOf(p,0.001)])}
+ chart({fig:'fb',svg:'cB',x0:0,x1:480,ymax:1,yl:'unbound fraction',xl:'total concentration, mg/L',
+  ylab:v=>n0(v*100)+'%',xticks:[0,100,200,300,400].map(v=>({v,l:String(v)})),
+  hls:[{v:d.fuMin,c:'var(--alk)',lab:'at this peak'},{v:d.fuMax,c:'var(--teal)',lab:'at this trough'}],
+  lines:[{pts:bx,c:'var(--ink)',w:2.4}]});
+ $('bindNote').textContent=`At an albumin of ${n0(st.alb)} g/L the model's binding capacity Bₘₐₓ is `
+  +`${n0(p.bmax)} mg/L, against 113 at the reference albumin of 29. The curve is the unbound fraction against `
+  +`total drug: it is not flat, which is the whole reason a single "85 to 95 per cent bound" figure misleads in `
+  +`critical illness. Hypoalbuminaemia raises the free fraction, and clearance of free drug then rises with it, `
+  +`so the two partly cancel — which is why the authors concluded albumin need not drive dose adjustment even `
+  +`though it clearly moves the binding.`;
+
+ // warnings
+ const w=[];
+ if(bug&&bug.note==='none')w.push(`EUCAST gives ceftriaxone no breakpoint against ${bug.n.toLowerCase()}, because it is not an agent for that organism. The curve above is still arithmetic, but there is no MIC at which the answer is yes.`);
+ if(bug&&bug.note==='inferred')w.push(`EUCAST does not give ceftriaxone an independent breakpoint for staphylococci: susceptibility is inferred from methicillin susceptibility, and the tables caution against relying on cefotaxime or ceftriaxone reports for them. Treat the MIC box here as your own number, not as a breakpoint.`);
+ if(st.clcr>130)w.push(`A creatinine clearance of ${n0(st.clcr)} mL/min is augmented renal clearance. It is the situation this model was built to expose, and also the one where an estimate from serum creatinine is least trustworthy — Cockcroft–Gault was never meant for it.`);
+ if(st.alb<20)w.push(`An albumin of ${n0(st.alb)} g/L is below the range this model saw much of; its binding term is linear in albumin and will keep extrapolating downward without complaint.`);
+ if(st.clcr<30)w.push(`At a creatinine clearance of ${n0(st.clcr)} mL/min, accumulation is the risk rather than underexposure, and this page models no upper bound. Patients needing renal replacement therapy were excluded from the study altogether, so nothing here speaks to them.`);
+ $('warnw').innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('');
+
+ $('regRef').textContent=reg.int
+  ?'Intermittent. The model applies its 2.5-fold volume factor here.'
+  :'Continuous. The model’s reference volume, from steady-state sampling.';
+ $('bugRef').innerHTML=bug&&bug.s
+  ?`EUCAST v15.0: susceptible at or below ${bug.s} mg/L, resistant above ${bug.r} mg/L. The box is set to the susceptible breakpoint, which is the hardest MIC still called susceptible.`
+  :bug&&bug.note==='custom'?'Your own number. Doubling dilutions on the slider.'
+  :'No ceftriaxone breakpoint in EUCAST v15.0.';
+ $('tgtRef').textContent=TGT[st.tgt].n.charAt(0).toUpperCase()+TGT[st.tgt].n.slice(1)
+  +'. Measured over the last complete dosing interval, on free drug.';
+ for(const k of Object.keys(F))$(k+'-ref').textContent='';
+ $('wt-ref').textContent=`Clearance scales as (weight/70)^0.75 and volume with weight directly.`;
+ $('clcr-ref').textContent=`Cockcroft–Gault, as the model was fitted. Its reference is 76.1 mL/min at 70 kg.`;
+ $('alb-ref').textContent=`Moves the binding capacity linearly, centred on 29 g/L.`;
+}
+
+let raf=0;const sched=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw()})};
+addEventListener('resize',sched);
+sync();draw();
+}
+</script>
+</body>
+</html>

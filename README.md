@@ -82,6 +82,19 @@ A time-varying elastance left ventricle filling from a fixed left atrial pressur
 
 Marmarou's mono-exponential pressure–volume curve (J Neurosurg 1978, <https://doi.org/10.3171/jns.1978.48.3.0332>) with a normal pressure–volume index of 26 mL (Shapiro et al., Ann Neurol 1980, <https://doi.org/10.1002/ana.410070603>), elastance, the response to a 1 mL bolus, pulse amplitude proportional to ICP (Avezaat et al., J Neurol Neurosurg Psychiatry 1979, <https://doi.org/10.1136/jnnp.42.8.687>) and perfusion pressure against the Brain Trauma Foundation thresholds (Neurosurgery 2017, <https://doi.org/10.1227/NEU.0000000000001432>). The curve describes fast changes; slow lesions move the baseline.
 
+## abx
+
+Ceftriaxone in the critically ill, and the question of whether continuous infusion beats once-daily bolus. The model is Leegwater et al. (J Antimicrob Chemother 2020, <https://doi.org/10.1093/jac/dkaa067>), implemented from the NONMEM control stream published as Supplement S3 of chapter 3 of the author's Leiden dissertation (<https://hdl.handle.net/1887/4108512>) rather than from the paper's prose: a one-compartment system in the unbound concentration, clearance scaled to Cockcroft-Gault creatinine clearance and weight, and saturable albumin binding applied as an output transformation, so the kinetics stay linear and the one-compartment solution is exact.
+
+The page draws free and total concentration against the MIC, reports the fraction of the interval above it, compares every regimen in the same patient, and runs the probability of target attainment two ways: against MIC at this patient's renal function, and against renal function at this MIC. Organisms come from the EUCAST v15.0 clinical breakpoint tables, including Pseudomonas, Acinetobacter and Enterococcus, which are on the list because ceftriaxone has no breakpoint against them at all.
+
+- The model reproduces three of the paper's four published target-attainment thresholds exactly: 2 g/12 h intermittent reaching 90% at a creatinine clearance of 90 mL/min, continuous 2 g/24 h holding across 0-180, and, on the stricter 4 x MIC target, continuous infusion holding to 120. The fourth, 2 g/24 h intermittent at a clearance of 60, comes out at 85% rather than the 90% the paper's "0-60" implies; the checks record that rather than tune it away.
+- After a 2 g bolus in the reference patient the model gives a total-drug half-life of 6.4 h, inside the 6-9 h usually quoted, while free drug halves in 3.1 h. That gap is the whole argument: binding desaturates as the concentration falls, so the bound pool empties more slowly than the free one, and the free curve the target is read from falls faster than the half-life anyone quotes.
+- Albumin moves the binding capacity linearly, centred on 29 g/L: 64% of the reference capacity at 20 g/L and 144% at 40. The authors nonetheless concluded albumin need not drive dose adjustment, because a higher free fraction is met by a higher clearance of free drug, and the page says so.
+- The model multiplies the volume of distribution by 2.5 for intermittent dosing. The authors call this a sampling artefact and say their conclusions do not turn on it. The page uses the published value and flags it wherever an intermittent curve is drawn, because it flatters both the peaks and the troughs of the arm it is meant to be arguing against.
+
+Checks are in `abx/tests/`, same arrangement as `pkpd/tests/`.
+
 ## kidney
 
 CRRT effluent dose corrected for predilution and downtime, filtration fraction and drug clearance (unbound fraction × effective effluent), with definitions from Neri et al. (Crit Care 2016, <https://doi.org/10.1186/s13054-016-1489-9>); kinetic eGFR after Chen (J Am Soc Nephrol 2013, <https://doi.org/10.1681/ASN.2012070653>) with a CKD-EPI 2021 baseline (Inker et al., N Engl J Med 2021, <https://doi.org/10.1056/NEJMoa2102953>). For education and cross-checking, not a prescription.
