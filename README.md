@@ -95,6 +95,15 @@ The page draws free and total concentration against the MIC, reports the fractio
 
 Checks are in `abx/tests/`, same arrangement as `pkpd/tests/`.
 
+Regimens are labelled against the Amsterdam UMC adult guideline (<https://amsterdamumc.adult.nl.antibiotica.app/>), which gives ceftriaxone 2 g once daily as standard and 2 g twice daily as its high dose and as its answer to an organism reported I, and which tells you to dose beta-lactams continuously where possible after a loading dose. EUCAST's I is handled as what it is since 2019 - susceptible at increased exposure - with buttons for either edge of the band.
+
+### What is next here, and what is blocking it
+
+- **Cefotaxime** is the obvious second drug: same class, same target, and Aardema et al. ran the Dutch randomised comparison in critical care (J Antimicrob Chemother 2020, <https://doi.org/10.1093/jac/dkz463>), 1 g every 6 h against 4 g/24 h continuous after a 1 g load, where 89.3% of the continuous arm held a total concentration of 4 mg/L against 50% of the intermittent arm. Those are two regimens and a validation target handed over ready-made. What is missing is a population model: that paper reports measured concentrations, not parameters. Cefotaxime also has an active metabolite, desacetylcefotaxime, which the trial measured, so a faithful model is two substances rather than one and cannot reuse the ceftriaxone shape unchanged.
+- **A second ceftriaxone model** exists and would be worth drawing alongside the first, the way the propofol page carries three: Meenks et al. (Int J Clin Pharmacol Ther 2022, <https://doi.org/10.5414/CP204181>), two compartments, unbound, 91 critically ill patients, splitting hepatic from renal clearance. Paywalled.
+- **Vancomycin and the aminoglycosides** each need a new pharmacodynamic layer rather than new plumbing: AUC24/MIC over a day for the first, Cmax/MIC with a toxicity trough for the second.
+- The slow part of every one of these is finding a model whose equations are fully published, not writing the code. Where the main text is incomplete, the author's thesis in a university repository has twice been the answer.
+
 ## kidney
 
 CRRT effluent dose corrected for predilution and downtime, filtration fraction and drug clearance (unbound fraction × effective effluent), with definitions from Neri et al. (Crit Care 2016, <https://doi.org/10.1186/s13054-016-1489-9>); kinetic eGFR after Chen (J Am Soc Nephrol 2013, <https://doi.org/10.1681/ASN.2012070653>) with a CKD-EPI 2021 baseline (Inker et al., N Engl J Med 2021, <https://doi.org/10.1056/NEJMoa2102953>). For education and cross-checking, not a prescription.
