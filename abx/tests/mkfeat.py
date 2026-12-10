@@ -148,6 +148,47 @@ function note(s){out.push('      '+s)}
  note('EUCAST v15.0, valid from 2025-01-01. Pseudomonas, Acinetobacter and Enterococcus have no '
   +'ceftriaxone breakpoint at all, which is the most useful thing the table says about them.');
 }
+// ---- the local guideline, and whether its answer to I actually works ---------------------------
+{chk('the guideline standard dose names a real regimen',REG[AUMC.std]?1:0,1,0);
+ chk('and so does its high dose',REG[AUMC.high]?1:0,1,0);
+ chk('its standard is 2 g a day',REG[AUMC.std].dose*(24/REG[AUMC.std].every),2000,1e-9);
+ chk('its high dose is 4 g a day',REG[AUMC.high].dose*(24/REG[AUMC.high].every),4000,1e-9);
+ chk('the top of its range is 4 g once daily',
+  REG.q24_4g.dose*(24/REG.q24_4g.every),4000,1e-9);
+ // EUCAST I for ceftriaxone against Enterobacterales is above 1 and up to 2 mg/L
+ const ent=BUGS.find(b=>b.k==='ent');
+ chk('Enterobacterales have an I band',ent.r>ent.s?1:0,1,0);
+ chk('Haemophilus influenzae does not',(()=>{const h=BUGS.find(b=>b.k==='hi');return h.r>h.s?0:1})(),1,0);
+ // does twice-daily hold the I/R boundary? a typical 75 kg patient, albumin 25
+ const pt=cl=>({wt:75,alb:25,clcr:cl,intermittent:true});
+ const held=(k,cl,mic)=>{const r=REG[k],p=cefParams({...pt(cl),intermittent:r.int});
+  const c=curve(p,segments(r,48),48,576);return fracAbove(c,mic,48-r.every,48)};
+ for(const cl of [60,90,120]){
+  note('at CLcr '+cl+' and an MIC of 2 mg/L, the I/R boundary: once daily holds '
+   +f(100*held('q24',cl,2),0)+'% of the interval, twice daily '+f(100*held('q12',cl,2),0)
+   +'%, continuous '+f(100*held('ci2',cl,2),0)+'%');
+ }
+ chk('twice daily beats once daily at the I/R boundary once renal clearance is high',
+  held('q12',120,2)>held('q24',120,2)?1:0,1,0);
+ chk('and the typical patient on once daily still holds it at CLcr 90',held('q24',90,2)>=1-1e-9?1:0,1,0);
+ note('that is the arithmetic behind reporting I as susceptible-at-increased-exposure rather than as '
+  +'resistant: the organism is not out of reach, the standard exposure is.');
+ // the typical patient and the population are not the same question, and this is where they part
+ {const rnd=()=>0,ptaAt=(k,cl,mic)=>{const r=REG[k];const base=cefParams({wt:75,alb:25,clcr:cl,intermittent:r.int});
+   const g=mulberry(20200304);let hit=0;const N=2000;
+   for(let i=0;i<N;i++){const z=normals(g,3);
+    const p={CL:base.CL*Math.exp(0.533*z[0]),V:base.V*Math.exp(0.498*z[1]),
+             bmax:base.bmax*Math.exp(0.251*z[2]),kd:base.kd};
+    const c=curve(p,segments(r,48),48,576);
+    if(fracAbove(c,mic,48-r.every,48)>=1-1e-9)hit++}
+   return hit/N};
+  note('but as a population, at CLcr 90 and the same MIC of 2 mg/L: once daily reaches '
+   +f(100*ptaAt('q24',90,2),0)+'% of patients, twice daily '+f(100*ptaAt('q12',90,2),0)
+   +'%, continuous '+f(100*ptaAt('ci2',90,2),0)+'%. The typical patient holding a target and nine in '
+   +'ten patients holding it are different questions, and the page draws both because they disagree.');
+ }
+}
+
 out.push(fails?('*** '+fails+' checks failed'):'All checks passed.');
 document.getElementById('o').textContent=out.join('\n');
 """

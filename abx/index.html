@@ -87,6 +87,8 @@ footer p{margin:0 0 8px}
 
   <h3>Organism and MIC</h3>
   <select id="bug" aria-label="Organism"></select>
+  <div class="chips"><button class="chip" id="micS">susceptible breakpoint</button>
+   <button class="chip" id="micI">the I/R boundary</button></div>
   <div class="f" style="margin-top:10px">
    <div class="fr"><label class="lab" for="mic-n">MIC</label>
     <input type="number" id="mic-n" inputmode="decimal" min="0.016" max="64" step="0.016"><span class="u">mg/L</span></div>
@@ -136,7 +138,9 @@ footer p{margin:0 0 8px}
     <li><b>Creatinine clearance is Cockcroft–Gault, and that is a limitation the authors name.</b> Clearance is 6.79 L/h × (CL<sub>cr</sub> × 70/weight ÷ 76.1) × (weight/70)<sup>0.75</sup>. The renal term is normalised to weight first, to stop the weight inside Cockcroft–Gault from being counted twice. An estimate of renal function from serum creatinine is a poor instrument in critical illness, particularly early, and the paper says so.</li>
     <li><b>The breakpoints are EUCAST, not a local antibiogram.</b> Organism MICs offered here are the EUCAST v15.0 clinical breakpoints valid from January 2025, and a breakpoint is not a measured MIC: it is the line between susceptible and resistant, so using it asks the hardest question the category allows. Three organisms are on the list precisely because ceftriaxone has <i>no</i> breakpoint against them. EUCAST breakpoints also assume a dose; theirs for ceftriaxone is 2 g once daily, with 2 g twice daily or 4 g once daily as the high dose.</li>
     <li><b>Target attainment is this model's own variability, not the world's.</b> The probability curves resample clearance, volume and B<sub>max</sub> from the log-normal between-patient variances the paper reports (53.3%, 49.8% and 25.1% as standard deviations on the log scale) with a fixed seed, and ask how many of 1000 virtual patients hold the target. That is uncertainty <i>within</i> one 55-patient model from one hospital. It is not a confidence interval on the model itself, and it cannot tell you whether the model transfers to your unit.</li>
-    <li><b>What a time above MIC does not include.</b> The target is a pharmacokinetic surrogate. It says nothing about source control, about whether the drug reaches the site of infection, about inoculum, about renal replacement therapy — which was an exclusion criterion in this study — or about whether continuous infusion changes outcomes. The one randomised ICU trial of continuous against once-daily ceftriaxone, 57 patients, found no significant difference in cure on intention to treat.</li>
+    <li><b>What the ward actually prescribes.</b> The regimens are labelled against the Amsterdam UMC adult guideline, which gives ceftriaxone 2 g once daily as standard and 2 g twice daily as its high dose and as its answer when an organism is reported I. Its range runs to 4 g once daily. That guideline also carries a standing instruction for this whole drug class, which is the sentence this page spends its time illustrating: dose beta-lactams continuously where possible, preceded by a loading dose. On renal function it adjusts ceftriaxone only when more than 2 g a day runs for over 24 h with a GFR below 15, and then to 2 g/24 h; it records ceftriaxone as not dialysed and about 60% renally eliminated. None of that is modelled here \u2014 it is printed so you can see where the model and the local rule agree and where they do not.</li>
+   <li><b>I is not intermediate.</b> Between the susceptible and resistant breakpoints EUCAST reports I, which since 2019 means susceptible at increased exposure. The exposure meant is the dose, so an organism in that band is a dosing problem rather than a lost cause, and the two buttons under the organism let you put the MIC on either edge of it. For ceftriaxone against Enterobacterales that band is above 1 and up to 2 mg/L, and the local answer to it is twice-daily dosing. Where S and R meet there is no band at all, and the page says so.</li>
+   <li><b>What a time above MIC does not include.</b> The target is a pharmacokinetic surrogate. It says nothing about source control, about whether the drug reaches the site of infection, about inoculum, about renal replacement therapy — which was an exclusion criterion in this study — or about whether continuous infusion changes outcomes. The one randomised ICU trial of continuous against once-daily ceftriaxone, 57 patients, found no significant difference in cure on intention to treat.</li>
    </ul>
   </details>
  </section>
@@ -144,6 +148,7 @@ footer p{margin:0 0 8px}
 
 <footer>
  <p><b>Pharmacokinetics.</b> Leegwater E, Kraaijenbrink BVC, Moes DJAR, Purmer IM, Wilms EB. Population pharmacokinetics of ceftriaxone administered as continuous or intermittent infusion in critically ill patients. <i>J Antimicrob Chemother</i> 2020;75:1554–8 (<a href="https://doi.org/10.1093/jac/dkaa067">doi</a>). The model code and the extended modelling description are Supplements S2 and S3 of Chapter 3 of E. Leegwater, <i>Clinical pharmacology of antimicrobials</i>, Leiden dissertation 2024, open access (<a href="https://hdl.handle.net/1887/4108512">hdl 1887/4108512</a>).</p>
+ <p><b>Local dosing.</b> Amsterdam UMC Antibioticarichtlijn, the adult guideline app (<a href="https://amsterdamumc.adult.nl.antibiotica.app/">amsterdamumc.adult.nl.antibiotica.app</a>), based on the Dutch SWAB guidelines; the ceftriaxone monograph and the table of normal and high doses, read December 2026. Dose labels and the renal rule on this page come from there; nothing in the model does.</p>
  <p><b>Breakpoints.</b> EUCAST Clinical Breakpoint Tables v. 15.0, valid from 2025-01-01 (<a href="https://www.eucast.org/clinical_breakpoints">eucast.org</a>).</p>
  <p><b>Clinical context.</b> The randomised pilot of continuous against once-daily ceftriaxone in intensive care is Roberts JA, Boots R, Rickard CM <i>et al.</i>, <i>J Antimicrob Chemother</i> 2007;59:285–91 (<a href="https://doi.org/10.1093/jac/dkl478">doi</a>). Comparable Dutch work on cefotaxime is Aardema H, Bult W, van Hateren K <i>et al.</i>, <i>J Antimicrob Chemother</i> 2020;75:441–8 (<a href="https://doi.org/10.1093/jac/dkz463">doi</a>).</p>
  <p>For teaching and for checking your own reasoning. Not a prescription, and not a substitute for measuring a concentration when one can be measured.</p>
@@ -187,8 +192,9 @@ const freeOf=(p,ct)=>{if(ct<=0)return 0;
 // Every regimen here is built the same way so that a bolus and a continuous infusion differ only in
 // the width of the window, which is the comparison the page exists to make.
 const REG={
- q24:{n:'2 g every 24 h, over 30 min',dose:2000,every:24,mins:30,load:0,int:true},
- q12:{n:'2 g every 12 h, over 30 min',dose:2000,every:12,mins:30,load:0,int:true},
+ q24:{n:'2 g every 24 h, over 30 min',dose:2000,every:24,mins:30,load:0,int:true,aumc:'standard'},
+ q12:{n:'2 g every 12 h, over 30 min',dose:2000,every:12,mins:30,load:0,int:true,aumc:'high'},
+ q24_4g:{n:'4 g every 24 h, over 30 min',dose:4000,every:24,mins:30,load:0,int:true,aumc:'max'},
  q12_1g:{n:'1 g every 12 h, over 30 min',dose:1000,every:12,mins:30,load:0,int:true},
  q8:{n:'2 g every 8 h, over 30 min',dose:2000,every:8,mins:30,load:0,int:true},
  ext:{n:'2 g every 12 h, over 4 h',dose:2000,every:12,mins:240,load:0,int:true},
@@ -285,6 +291,16 @@ const BUGS=[
  {k:'efm',n:'Enterococcus spp.',s:null,r:null,note:'none',pg:'p43'},
  {k:'cust',n:'A measured MIC of my own',s:null,r:null,note:'custom'}];
 const MICS=[0.016,0.032,0.064,0.125,0.25,0.5,1,2,4,8,16,32,64];
+// The Amsterdam UMC adult guideline, which is what these wards actually prescribe. Its own standing
+// advice on this drug class is the sentence this page spends its time illustrating:
+//   "Beta-lactam: indien mogelijk continu doseren, voorafgegaan door oplaaddosering."
+//   (Beta-lactams: dose continuously where possible, preceded by a loading dose.)
+// Its ceftriaxone doses are 2 g once daily as standard and 2 g twice daily as the high dose, which is
+// also what it gives for an organism reported I. It adjusts for renal function only above 2 g a day
+// with a GFR under 15, and records ceftriaxone as not dialysed, 60% renally eliminated.
+const AUMC={std:'q24',high:'q12',iDose:'q12',
+ line:'Beta-lactams: dose continuously where possible, preceded by a loading dose.',
+ renal:'Adjust only when giving more than 2 g a day for over 24 h with a GFR below 15, and then to 2 g/24 h. Ceftriaxone is not dialysed; about 60% is eliminated renally.'};
 // MODEL END
 
 // ---- numbers -----------------------------------------------------------------------------------
@@ -328,6 +344,12 @@ $('bug').addEventListener('input',()=>{st.bug=$('bug').value;
 $('mic-r').addEventListener('input',()=>{st.mic=MICS[+$('mic-r').value];st.bug='cust';sync();draw()});
 $('mic-n').addEventListener('input',()=>{const v=parseFloat($('mic-n').value);
  if(Number.isFinite(v)&&v>0){st.mic=v;st.bug='cust';$('bug').value='cust';draw()}});
+// EUCAST's I is not "intermediate": it is susceptible at increased exposure, and the exposure is the
+// dose. An organism with an MIC above S and at or below R is treated, not written off.
+$('micS').addEventListener('click',()=>{const b=BUGS.find(x=>x.k===st.bug);
+ if(b&&b.s){st.mic=b.s;sync();draw()}});
+$('micI').addEventListener('click',()=>{const b=BUGS.find(x=>x.k===st.bug);
+ if(b&&b.r){st.mic=b.r;sync();draw()}});
 
 // ---- charts ------------------------------------------------------------------------------------
 const niceStep=(m,n)=>{const raw=m/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;
@@ -452,7 +474,11 @@ function draw(){
   +`${n0(st.alb)} g/L. The left panel sweeps the MIC at a creatinine clearance of ${n0(st.clcr)} mL/min; the right `
   +`sweeps renal function at an MIC of ${nC(st.mic)} mg/L. Ninety per cent is the line the paper used to call a `
   +`regimen sufficient. The curves move with the target you choose above, which is the honest way to see how much `
-  +`of this argument is the drug and how much is the definition.`;
+  +`of this argument is the drug and how much is the definition. Read these panels against the verdict `
+  +`at the top, because they answer different questions and routinely disagree: at a creatinine `
+  +`clearance of 90 and an MIC of 2 mg/L the typical patient holds the target all interval on once-daily `
+  +`dosing, while barely half the population does. A regimen that works for the patient in front of the `
+  +`model is not the same as a regimen you would write into a protocol.`;
 
  // binding
  const bx=[];for(let i=0;i<=120;i++){const ct=i*4;bx.push([ct,ct>0?fuOf(p,freeOf(p,ct)):fuOf(p,0.001)])}
@@ -473,14 +499,22 @@ function draw(){
  if(bug&&bug.note==='inferred')w.push(`EUCAST does not give ceftriaxone an independent breakpoint for staphylococci: susceptibility is inferred from methicillin susceptibility, and the tables caution against relying on cefotaxime or ceftriaxone reports for them. Treat the MIC box here as your own number, not as a breakpoint.`);
  if(st.clcr>130)w.push(`A creatinine clearance of ${n0(st.clcr)} mL/min is augmented renal clearance. It is the situation this model was built to expose, and also the one where an estimate from serum creatinine is least trustworthy — Cockcroft–Gault was never meant for it.`);
  if(st.alb<20)w.push(`An albumin of ${n0(st.alb)} g/L is below the range this model saw much of; its binding term is linear in albumin and will keep extrapolating downward without complaint.`);
+ if(st.clcr<15&&reg.dose*(24/reg.every)>2000)w.push(`The Amsterdam UMC guideline would step in here: above 2 g a day with a GFR below 15, it gives the normal dose for the first 24 h and then 2 g/24 h. ${AUMC.renal}`);
  if(st.clcr<30)w.push(`At a creatinine clearance of ${n0(st.clcr)} mL/min, accumulation is the risk rather than underexposure, and this page models no upper bound. Patients needing renal replacement therapy were excluded from the study altogether, so nothing here speaks to them.`);
  $('warnw').innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('');
 
+ const aum=reg.aumc==='standard'?' This is the Amsterdam UMC standard dose.'
+  :reg.aumc==='high'?' This is the Amsterdam UMC high dose, and what it gives for an organism reported I.'
+  :reg.aumc==='max'?' This is the top of the Amsterdam UMC range for once-daily dosing.':'';
  $('regRef').textContent=reg.int
   ?'Intermittent. The model applies its 2.5-fold volume factor here.'
   :'Continuous. The model’s reference volume, from steady-state sampling.';
+ $('regRef').textContent+=aum;
  $('bugRef').innerHTML=bug&&bug.s
-  ?`EUCAST v15.0: susceptible at or below ${bug.s} mg/L, resistant above ${bug.r} mg/L. The box is set to the susceptible breakpoint, which is the hardest MIC still called susceptible.`
+  ?`EUCAST v15.0: susceptible at or below ${bug.s} mg/L, resistant above ${bug.r} mg/L.`
+   +(bug.r>bug.s
+     ?` Between those two the organism is reported <b>I</b> — not intermediate, but susceptible at increased exposure, where the exposure meant is the dose. Amsterdam UMC answers I for ceftriaxone with ${REG[AUMC.iDose].n.toLowerCase()}.`
+     :` There is no I band here: S and R meet, so an organism either is susceptible at the standard exposure or it is not.`)
   :bug&&bug.note==='custom'?'Your own number. Doubling dilutions on the slider.'
   :'No ceftriaxone breakpoint in EUCAST v15.0.';
  $('tgtRef').textContent=TGT[st.tgt].n.charAt(0).toUpperCase()+TGT[st.tgt].n.slice(1)
