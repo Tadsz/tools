@@ -17,6 +17,7 @@ Single-file interactive pages for intensive care teaching and practice, served w
 | [CRRT dose and kinetic eGFR](https://tadsz.github.io/tools/kidney/) | `kidney/` |
 | [Sedative and opioid dosing](https://tadsz.github.io/tools/pkpd/) | `pkpd/` |
 | [Evidence and statistics](https://tadsz.github.io/tools/stats/) | `stats/` |
+| [JPG to SVG for schematics](https://tadsz.github.io/tools/vectorise/) | `vectorise/` |
 
 ## Adding a page
 
@@ -178,5 +179,20 @@ For education; real patients vary widely around these population curves, the dru
 ## stats
 
 Pre-test to post-test probability with likelihood ratios and a 100-patient picture; two-proportion sample size and power (Fleiss, no continuity correction); Fisher's exact test and the fragility index (Walsh et al., J Clin Epidemiol 2014, <https://doi.org/10.1016/j.jclinepi.2013.10.019>). Checked: 1251 per arm for 30% vs 25% at 80% power; Fisher p = 0.4857 for the tea-tasting table.
+
+## vectorise
+
+Traces a schematic, chart or line drawing saved as JPG (or PNG, WebP, GIF) into an SVG or a clean PNG. No libraries and no upload; the tracer runs in a web worker. It finds the drawing's flat colours, writes each blurred edge pixel as a mix of two of them, and uses the proportions to place edges between pixels (marching squares on the upsampled coverage). Outlines are fitted with lines, circles, ellipses and Bézier curves (Schneider, Graphics Gems, 1990). Text becomes shapes, and lines become filled outlines. Photographs are not suitable, and the page says so.
+
+Checked on two synthetic drawings saved as JPG (quality 0.6) and compared with the same drawing rendered at four times the size. Mean error per colour channel, on a scale of 0–255:
+
+| Drawing | JPG, enlarged | Traced |
+|---|---|---|
+| Breathing circuit, 900 × 560 | 2.21 | 0.70 |
+| Breathing circuit, 1800 × 1120 | 1.19 | 0.44 |
+| Chart with gridlines and small text, 800 × 600 | 2.62 | 1.52 |
+| Chart, 1600 × 1200 | 1.50 | 0.93 |
+
+Text under about 14 px high in the source comes out misshapen.
 
 For education; none of these pages is a medical device.

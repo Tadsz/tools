@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Turn a schematic, diagram or line drawing saved as JPG into a clean SVG or PNG. Runs entirely in your browser; the image is never uploaded.">
+<title>JPG to SVG for schematics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1216);--panel:light-dark(#f4f6f9,#171b21);--ink:light-dark(#14171c,#e8ebf0);--mute:light-dark(#5b6472,#9aa3b2);
+ --rule:light-dark(#dde2e9,#2a313b);--accent:light-dark(#2463e0,#6f9cff);--bad-s:light-dark(#f6d3cf,#4a211d);--on:light-dark(#ffffff,#0f1216)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1{font:500 clamp(30px,4vw,42px)/1.05 "IBM Plex Serif",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:20px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1400px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:clamp(20px,2.5vw,36px);align-items:start}
+.wrap.empty{grid-template-columns:minmax(0,1fr)}
+header{grid-column:1/-1}
+header p{color:var(--mute);margin:0}
+.home{display:inline-block;font-size:14px;color:var(--mute);text-decoration:none;margin-bottom:10px;min-height:24px}.home:hover{color:var(--ink)}
+button,select{font:inherit;color:inherit}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:10px;padding:8px 14px;font-size:15px;min-height:42px;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:500}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.drop{border:2px dashed var(--rule);border-radius:14px;background:var(--panel);padding:clamp(36px,8vw,96px) 20px;text-align:center}
+.drop b{display:block;font-size:20px;font-weight:600;margin-bottom:4px}
+.drop p{color:var(--mute);margin:0 auto 18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.drop .row{justify-content:center}
+body.over .drop,body.over .stage{border-color:var(--accent)}
+.stage{position:relative;height:min(70vh,720px);min-height:320px;border:1px solid var(--rule);border-radius:14px;overflow:hidden;touch-action:none;cursor:grab;
+ background:repeating-conic-gradient(#e4e7ec 0 25%,#fff 0 50%) 0 0/18px 18px}
+.stage.pan{cursor:grabbing}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage image{image-rendering:pixelated}
+.split{position:absolute;top:0;bottom:0;width:32px;margin-left:-16px;cursor:ew-resize;touch-action:none;border:0;background:none;padding:0}
+.split::before{content:"";position:absolute;left:15px;top:0;bottom:0;width:2px;background:#2463e0}
+.split::after{content:"";position:absolute;left:4px;top:calc(50% - 12px);width:24px;height:24px;border-radius:50%;background:#2463e0;box-shadow:0 0 0 2px #fff}
+.tag{position:absolute;top:10px;background:#14171ccc;color:#fff;font-size:12px;border-radius:6px;padding:2px 8px;pointer-events:none}
+.busy{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#14171ce6;color:#fff;font-size:14px;border-radius:999px;padding:6px 16px;pointer-events:none}
+.bar{margin:10px 0 0;justify-content:space-between}
+.bar .btn{min-height:38px;padding:5px 12px;font-size:14px}
+.stat{font-size:14px;color:var(--mute)}
+.ctl{background:var(--panel);border-radius:14px;padding:16px 18px 18px}
+.ctl h2:first-child{margin-top:0}
+.ctl .btn.main{flex:1}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.msg{border-radius:10px;padding:10px 14px;font-size:15px;margin:0 0 12px;background:var(--panel);max-width:none}
+.msg.bad{background:var(--bad-s)}
+.pal{display:flex;flex-wrap:wrap;gap:8px}
+.sw{position:relative;width:40px;height:40px}
+.sw input{appearance:none;width:40px;height:40px;padding:0;border:1px solid var(--mute);border-radius:9px;cursor:pointer;overflow:hidden;background:none}
+.sw input::-webkit-color-swatch-wrapper{padding:0}.sw input::-webkit-color-swatch{border:0}.sw input::-moz-color-swatch{border:0}
+.sw button{position:absolute;right:-7px;top:-7px;width:22px;height:22px;line-height:18px;padding:0;border-radius:50%;border:1px solid var(--mute);background:var(--bg);font-size:14px;cursor:pointer}
+.f{padding:9px 0 5px;border-bottom:1px solid var(--rule)}
+.f label{display:flex;justify-content:space-between;font-size:15px;font-weight:500}
+.f output{color:var(--mute);font-weight:400}
+input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--ink);height:26px}
+.chk{display:flex;gap:10px;align-items:center;min-height:38px;font-size:15px}
+.chk input{width:18px;height:18px;accent-color:var(--ink);flex:none}
+select{border:1px solid var(--rule);background:var(--bg);border-radius:10px;padding:8px;min-height:42px}
+.about{grid-column:1/-1;color:var(--mute);font-size:15px}
+summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
+.about li{margin-bottom:6px;max-width:75ch}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{height:56vh}}
+</style>
+</head>
+<body>
+<div class="wrap empty" id="wrap">
+ <header>
+  <a class="home" href="../">← All tools</a>
+  <h1>JPG to SVG for schematics</h1>
+  <p>Redraws a diagram, chart or line drawing as clean vector shapes and removes the JPG smudges. Everything runs in this browser tab; your image is never uploaded.</p>
+ </header>
+
+ <section id="view">
+  <p class="msg" id="msg" role="status" hidden></p>
+  <div class="drop" id="drop">
+   <b>Drop an image here, or paste one</b>
+   <p>JPG, PNG, WebP or GIF. Works for drawings with flat colours, not for photographs.</p>
+   <div class="row"><button class="btn main" id="pick">Choose an image</button><button class="btn" id="sample">Try an example</button></div>
+  </div>
+  <div id="work" hidden>
+   <div class="stage" id="stage">
+    <svg id="svg" aria-label="Original and traced image, side by side"></svg>
+    <span class="tag" style="left:10px">Original</span><span class="tag" style="right:10px">Traced</span>
+    <button class="split" id="split" role="slider" aria-label="Divider between original and traced image" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></button>
+    <span class="busy" id="busy" hidden>Tracing…</span>
+   </div>
+   <div class="row bar"><span class="stat" id="stat"></span>
+    <span class="row"><button class="btn" id="zo" aria-label="Zoom out">−</button><button class="btn" id="fit">Fit</button><button class="btn" id="zi" aria-label="Zoom in">+</button><button class="btn" id="other">Another image</button></span></div>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+ </section>
+
+ <section class="ctl" id="ctl" aria-label="Settings and download" hidden>
+  <h2>Download</h2>
+  <div class="row"><button class="btn main" id="dsvg">SVG</button><button class="btn main" id="dpng">PNG</button>
+   <select id="scale" aria-label="PNG size"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
+  <p class="note" id="pngsize"></p>
+  <h2>Colours found</h2>
+  <div class="pal" id="pal"></div>
+  <p class="note">Click a colour to change it. × merges it into the nearest other colour.</p>
+  <label class="chk"><input type="checkbox" id="bw">Black and white only</label>
+  <label class="chk"><input type="checkbox" id="trans">Transparent background</label>
+  <h2>Adjust</h2>
+  <div id="sliders"></div>
+  <label class="chk"><input type="checkbox" id="snap" checked>Straighten lines and circles</label>
+  <button class="btn" id="reset">Reset settings</button>
+ </section>
+
+ <details class="about">
+  <summary>How it works, and what it cannot do</summary>
+  <ul>
+   <li>The page finds the drawing's flat colours, decides for every blurred edge pixel which two colours it is a mix of, and uses the proportions to place the edge between pixels. The outlines are then fitted with straight lines, circles, ellipses and Bézier curves.</li>
+   <li>Text becomes shapes. It stays sharp at any size, but it cannot be selected or edited as text.</li>
+   <li>Lines become filled outlines, not strokes with a width.</li>
+   <li>Detail the JPG has lost is not recovered. Very small text stays misshapen, so start from the largest version of the image you have.</li>
+   <li>Gradients and shadows turn into bands of flat colour.</li>
+   <li>The PNG is drawn from the traced shapes, so it is clean as well as lossless.</li>
+  </ul>
+ </details>
+</div>
+
+<script id="model">
+// MODEL START
+// trace({data,width,height}, options) -> {width,height,bg,palette,layers,quality}. No DOM access: runs in a worker.
+const CW=1.2;                                  // weight of chroma against luma, chosen by comparing traces with the originals
+function toYC(r,g,b){const y=.299*r+.587*g+.114*b;return[y,.564*(b-y)*CW,.713*(r-y)*CW]}
+function toRGB(c){const y=c[0],b=y+c[1]/CW/.564,r=y+c[2]/CW/.713,g=(y-.299*r-.114*b)/.587;return[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))))}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function seg(p,a,b){                           // distance from colour p to the mixing line a-b, and the mix t
+  const d0=b[0]-a[0],d1=b[1]-a[1],d2=b[2]-a[2],e0=p[0]-a[0],e1=p[1]-a[1],e2=p[2]-a[2],L=d0*d0+d1*d1+d2*d2;
+  let t=L?(d0*e0+d1*e1+d2*e2)/L:0;t=t<0?0:t>1?1:t;
+  return[Math.hypot(e0-t*d0,e1-t*d1,e2-t*d2),t]}
+
+function planes(img){
+  const N=img.width*img.height,d=img.data,Y=new Float32Array(N),U=new Float32Array(N),V=new Float32Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4){const a=d[j+3]/255,w=255*(1-a),r=d[j]*a+w,g=d[j+1]*a+w,b=d[j+2]*a+w,y=.299*r+.587*g+.114*b;
+    Y[i]=y;U[i]=.564*(b-y)*CW;V[i]=.713*(r-y)*CW}
+  return{W:img.width,H:img.height,N,Y,U,V}}
+
+function flatMap(P,tol){                       // 1 where the 3x3 neighbourhood is nearly one colour
+  const{W,H,N,Y,U,V}=P,F=new Uint8Array(N);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;let ok=1;
+    for(let b=-1;b<2&&ok;b++)for(let a=-1;a<2;a++){const X=x+a,Z=y+b;if(X<0||Z<0||X>=W||Z>=H)continue;const j=Z*W+X;
+      if(Math.abs(Y[i]-Y[j])+Math.abs(U[i]-U[j])+Math.abs(V[i]-V[j])>tol){ok=0;break}}
+    F[i]=ok}
+  return F}
+
+function lineMap(P){                           // 1 on straight hairlines: steady along the line, different from both sides
+  const{W,H,N,Y,U,V}=P,R=new Uint8Array(N),D=(i,j)=>Math.abs(Y[i]-Y[j])+Math.abs(U[i]-U[j])+Math.abs(V[i]-V[j]);
+  for(let y=4;y<H-4;y++)for(let x=4;x<W-4;x++){const i=y*W+x;
+    for(const[n,t]of[[1,W],[W,1]]){const s=D(i,i-2*n),q=D(i,i+2*n);
+      if(s<12||q<12||D(i-2*n,i+2*n)>.6*Math.min(s,q)||D(i-2*n,i+2*n)>34||D(i,i-n)>14&&D(i-n,i-2*n)>s+6||D(i,i+n)>14&&D(i+n,i+2*n)>q+6)continue;
+      let run=1;for(const g of[-1,1])for(let a=1;a<15;a++){const X=x+g*a*(t===1),Z=y+g*a*(t!==1);if(X<0||Z<0||X>=W||Z>=H||D(i,Z*W+X)>13)break;run++}
+      if(run>14){R[i]=1;break}}}
+  return R}
+
+function histogram(P,F,q){
+  const m=new Map(),{N,Y,U,V}=P;
+  for(let i=0;i<N;i++){if(F&&!F[i])continue;
+    const k=(Y[i]/q|0)*65536+(((U[i]+256)/q|0)*256)+((V[i]+256)/q|0);let e=m.get(k);if(!e)m.set(k,e=[0,0,0,0]);
+    e[0]+=Y[i];e[1]+=U[i];e[2]+=V[i];e[3]++}
+  return[...m.values()].map(e=>({c:[e[0]/e[3],e[1]/e[3],e[2]/e[3]],n:e[3]})).sort((a,b)=>b.n-a.n)}
+
+function snapColour(c,thin){const s=Math.hypot(c[1],c[2]);
+  if(s<8&&c[0]<(thin?75:14))return[0,0,0];
+  if(s<4&&c[0]>249)return[255,0,0];
+  return c}
+
+function findPalette(P,F,R,sens){
+  const MAX=24,merge=40-sens*4.4,need=Math.max(30,P.N*4e-5),pal=[];
+  const H=histogram(P,F,4);
+  for(const b of H){                           // colours that fill flat areas
+    if(pal.length>=MAX)break;
+    if(pal.some(p=>dist(p,b.c)<merge))continue;
+    let n=0,s=[0,0,0];for(const o of H)if(dist(o.c,b.c)<merge*.5){n+=o.n;for(let k=0;k<3;k++)s[k]+=o.c[k]*o.n}
+    if(n<need)continue;
+    const c=s.map(v=>v/n);if(!pal.some(p=>dist(p,c)<merge*.8))pal.push(snapColour(c))}
+  const solid=pal.length;
+  const Z=histogram(P,R,6),needL=Math.max(40,P.N*1e-4);
+  for(const b of Z){                           // colours of straight hairlines, such as gridlines
+    if(pal.length>=MAX)break;if(pal.some(p=>dist(p,b.c)<merge*.9))continue;
+    let n=0,s=[0,0,0];for(const o of Z)if(dist(o.c,b.c)<merge*.5){n+=o.n;for(let k=0;k<3;k++)s[k]+=o.c[k]*o.n}
+    if(n>=needL)pal.push(snapColour(s.map(v=>v/n)))}
+  const A=histogram(P,null,6),few=Math.max(16,P.N*4e-5),lim=44-sens*4;
+  if(!pal.length)pal.push(A[0].c);
+  const cand=A.map(b=>({c:b.c,n:b.n,d:1e9}));let done=0;
+  while(pal.length<MAX){                       // colours of thin lines and text, which never fill a flat area
+    for(;done<pal.length;done++)for(const b of cand){if(b.d<lim)continue;b.d=Math.min(b.d,dist(b.c,pal[done]));for(let j=0;j<done&&b.d>=lim;j++)b.d=Math.min(b.d,seg(b.c,pal[done],pal[j])[0])}
+    const far=cand.filter(b=>b.d>=lim).sort((a,b)=>b.d-a.d);let hit=null;
+    for(const b of far){let n=0,s=[0,0,0];for(const o of far)if(dist(o.c,b.c)<13){n+=o.n;for(let k=0;k<3;k++)s[k]+=o.c[k]*o.n}
+      if(n>=few){hit=s.map(v=>v/n);break}b.d=0}
+    if(!hit)break;pal.push(snapColour(hit,true))}
+  // JPG stores colour more coarsely than brightness, so coloured lines get a pale halo of their own hue. Drop those.
+  const ch=c=>Math.hypot(c[1],c[2]);
+  return pal.filter((c,k)=>k<solid||ch(c)<6||!(pal.slice(0,Math.max(1,solid)).some(q=>dist(q,c)<85)&&
+    pal.some(q=>q!==c&&q[0]<c[0]-35&&ch(q)>.7*ch(c)&&(q[1]*c[1]+q[2]*c[2])>.85*ch(q)*ch(c))))}
+
+function background(P,pal){const cnt=pal.map(()=>0),{W,H}=P;
+  const add=i=>{const c=[P.Y[i],P.U[i],P.V[i]];let b=0;pal.forEach((p,k)=>{if(dist(c,p)<dist(c,pal[b]))b=k});cnt[b]++};
+  for(let x=0;x<W;x++){add(x);add((H-1)*W+x)}for(let y=0;y<H;y++){add(y*W);add(y*W+W-1)}
+  return cnt.indexOf(Math.max(...cnt))}
+
+// Every pixel becomes a mix of two palette colours: A (the nearer), B, and t = share of B.
+function unmix(P,F,R,pal){
+  const{W,H,N,Y,U,V}=P,K=pal.length,A=new Uint8Array(N),B=new Uint8Array(N).fill(255),T=new Float32Array(N);
+  const mid=pal.map((c,k)=>{for(let i=0;i<K;i++)for(let j=i+1;j<K;j++)if(i!==k&&j!==k){const[d,t]=seg(c,pal[i],pal[j]);if(d<30&&t>.08&&t<.92)return true}return false});
+  const lone=pal.map((c,k)=>!mid[k]&&pal.every((q,j)=>j===k||dist(c,q)>60)); // unmistakable even without a flat area
+  const M=new Uint32Array(N),G=new Uint8Array(N).fill(255),Q=new Int32Array(N),p=[0,0,0];let e=0;
+  for(let i=0;i<N;i++){p[0]=Y[i];p[1]=U[i];p[2]=V[i];let b=0,bd=1e9;for(let k=0;k<K;k++){const d=dist(p,pal[k]);if(d<bd){bd=d;b=k}}
+    A[i]=b;T[i]=bd}
+  const twin=pal.map((c,k)=>pal.some((q,j)=>j!==k&&dist(c,q)<40)),nf=new Float64Array(K),nl=new Float64Array(K);
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const b=A[i],bd=T[i];let ok=F[i]&&bd<30;
+    if(ok&&twin[b]){let n=0;                   // JPG ringing can pass for a nearly identical colour: ask for a wider patch
+      for(let u=-3;u<4;u+=3)for(let v=-3;v<4;v+=3)if((u||v)&&(x+u<0||y+v<0||x+u>=W||y+v>=H||A[i+v*W+u]===b))n++;ok=n>4}
+    if(ok){M[i]=1<<b;G[i]=b;Q[e++]=i;nf[b]++}else if(bd<26&&(lone[b]||R[i]&&bd<16)){M[i]=1<<b;nl[b]+=R[i]}}
+  T.fill(0);const thin=pal.map((_,k)=>nl[k]>nf[k]);
+  for(let n=0;n<e;n++){const i=Q[n],x=i%W,g=G[i]; // G = colour of the nearest flat area: the "paper" under small text
+    if(x&&G[i-1]===255){G[i-1]=g;Q[e++]=i-1}if(x<W-1&&G[i+1]===255){G[i+1]=g;Q[e++]=i+1}
+    if(i>=W&&G[i-W]===255){G[i-W]=g;Q[e++]=i-W}if(i<N-W&&G[i+W]===255){G[i+W]=g;Q[e++]=i+W}}
+  const grow=(M,r)=>{const D=new Uint32Array(N),O=new Uint32Array(N); // colours seen within r pixels
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=0;for(let a=Math.max(0,x-r);a<=Math.min(W-1,x+r);a++)m|=M[y*W+a];D[y*W+x]=m}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=0;for(let a=Math.max(0,y-r);a<=Math.min(H-1,y+r);a++)m|=D[a*W+x];O[y*W+x]=m}
+    return O};
+  const near=grow(M,2),far=grow(near,10);let bad=0;
+  for(let i=0;i<N;i++){
+    p[0]=Y[i];p[1]=U[i];p[2]=V[i];
+    if((F[i]||R[i])&&M[i]){if(dist(p,pal[A[i]])>16)bad++;continue}
+    const g=G[i],g1=g===255?0:1<<g,m2=near[i]|g1;
+    if(g1&&dist(p,pal[g])<12){A[i]=g;continue}
+    let bd=1e9,br=1e9,ba=-1,bb=-1,bt=0;
+    // Cheapest explanation as a mix of two colours: those next to the pixel first, then nearby, then any.
+    const search=(m,extra)=>{for(let u=0;u<K;u++)if(m>>>u&1)for(let v=u+1;v<K;v++)if(m>>>v&1){
+      const[d,t]=seg(p,pal[u],pal[v]),c=d+extra+(m2>>>u&1?0:6)+(m2>>>v&1?0:6)+(u===g||v===g?0:5);if(c<bd){bd=c;br=d;ba=u;bb=v;bt=t}}};
+    search(m2,0);if(br>16)search(far[i]|m2,2);if(br>30)search((K>31?0:(1<<K))-1,8);
+    if(br>28)bad++;
+    if(ba<0)continue;
+    if(g1&&dist(pal[ba],pal[bb])<62&&dist(p,pal[g])<24&&!((near[i]>>>ba&1)&&(near[i]>>>bb&1))&&!(thin[ba]&&far[i]>>>ba&1)&&!(thin[bb]&&far[i]>>>bb&1)){A[i]=g;continue}
+    if(bt>.5){A[i]=bb;B[i]=ba;T[i]=1-bt}else{A[i]=ba;B[i]=bb;T[i]=bt}}
+  return{A,B,T,G,M,mid,bad:bad/N}}
+
+function clean(P,F,R,pal,L,bg,speckle){          // remove specks, and slivers of an in-between colour along edges
+  const{W,H,N}=P,{A,B,T,G,M,mid}=L,seen=new Uint8Array(N),st=new Int32Array(N),K=pal.length,tot=new Float64Array(K),fl=new Float64Array(K);
+  for(let i=0;i<N;i++){tot[A[i]]++;fl[A[i]]+=F[i]}
+  for(let s=0;s<N;s++){if(seen[s])continue;const k=A[s];let n=0,e=1,flat=0,edge=0,own=0;st[0]=s;seen[s]=1;const cnt=new Int32Array(K);
+    while(n<e){const i=st[n++],x=i%W,y=(i/W)|0;flat+=F[i]|R[i];own+=M[i]>>>k&1;
+      for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Z=y+b;if(X<0||Z<0||X>=W||Z>=H)continue;const j=Z*W+X;
+        if(A[j]===k){if(!seen[j]){seen[j]=1;st[e++]=j}}else{cnt[A[j]]++;edge++}}}
+    if(!edge||n>4000)continue;
+    let to=-1;
+    if(n<speckle)to=cnt.indexOf(Math.max(...cnt));
+    else if(flat<Math.max(1,n*.02)&&fl[k]>.3*tot[k]){ // a pale fill colour appearing as a fringe beside a line
+      let w=0;for(let j=0;j<K;j++)if(cnt[j]>w&&dist(pal[j],pal[k])<62){w=cnt[j];to=j}if(w<edge*.2)to=-1}
+    if(to<0&&n>=speckle&&mid[k]&&flat<n*.04){let w=0;
+      for(let j=0;j<K;j++)if(j!==k&&cnt[j]>edge*.22&&cnt[j]>w)for(let o=0;o<K;o++)if(o!==k&&o!==j&&cnt[o]>edge*.1){const[d,t]=seg(pal[k],pal[o],pal[j]);if(d<30&&t>.3){w=cnt[j];to=j}}}
+    if(to<0&&!own&&n<200){                     // no pixel of its own colour: does a touching colour explain it as well?
+      const fit=j=>{let r=0;for(let q=0;q<n;q++){const i=st[q],g=G[i]===255||G[i]===j?bg:G[i];r+=seg([P.Y[i],P.U[i],P.V[i]],pal[g],pal[j])[0]}return r/n};
+      let w=fit(k)+12,z=-1;for(let j=0;j<K;j++)if(j!==k&&j!==bg&&cnt[j]>=2&&j!==G[st[0]]){const f=fit(j);if(f<w){w=f;z=j}}
+      if(z>=0){for(let q=0;q<n;q++){const i=st[q],g=G[i]===255||G[i]===z?bg:G[i],t=seg([P.Y[i],P.U[i],P.V[i]],pal[g],pal[z])[1];if(t>=.5){A[i]=z;B[i]=g;T[i]=1-t}else{A[i]=g;B[i]=z;T[i]=t}}continue}}
+    if(to>=0)for(let q=0;q<n;q++){const i=st[q];A[i]=to;B[i]=255;T[i]=0}}}
+
+function layerField(P,L,k,rank,boost,pal){         // signed coverage of colour k, cropped to where it occurs
+  const{W,H}=P,{A,B,T,G}=L;let x0=W,y0=H,x1=-1,y1=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(A[i]===k||(B[i]===k&&T[i]>.15)){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<0)return null;
+  x0=Math.max(0,x0-3);y0=Math.max(0,y0-3);x1=Math.min(W-1,x1+3);y1=Math.min(H-1,y1+3);
+  const w=x1-x0+1,h=y1-y0+1,f=new Float32Array(w*h),trap=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y+y0)*W+x+x0,a=A[i];let v=a===k?1-2*T[i]:B[i]===k?2*T[i]-1:-1;
+    if(a!==k&&rank[a]>rank[k]){                // run a pixel underneath colours painted later, so no gap shows
+      let touch=0,low=0;
+      for(let b=-1;b<2;b++)for(let c=-1;c<2;c++){const X=x+x0+c,Z=y+y0+b;if(X<0||Z<0||X>=W||Z>=H)continue;const o=A[Z*W+X];if(o===k)touch=1;else if(rank[o]<rank[k])low=1}
+      if(touch&&!low)trap.push(y*w+x)}
+    f[y*w+x]=v}
+  if(boost>0){const g=new Float32Array(w*h),o=new Float32Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;g[i]=(f[x?i-1:i]+2*f[i]+f[x<w-1?i+1:i])/4}
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,b=(g[y?i-w:i]+2*g[i]+g[y<h-1?i+w:i])/4;o[i]=Math.max(-1.5,Math.min(1.5,f[i]+boost*(f[i]-b)))}
+    for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x,c=(f[i]+1)/2,z=(y+y0)*W+x+x0,g=G[z]; // hairlines too faint to reach half coverage
+      if(c<.17||c>.62||g===k||g===255||(A[z]===k?B[z]:A[z])!==g||dist(pal[g],pal[k])<62)continue;
+      for(const[n,t]of[[1,w],[w,1],[w+1,w-1],[w-1,w+1]]){const v=j=>(f[j]+1)/2,l=v(i-n),q=v(i+n);
+        if(l>c||q>c||v(i-2*n)>.4*c||v(i+2*n)>.4*c||Math.max(v(i-t),v(i+t))<.6*c)continue;
+        const S=l+c+q;if(S<1.1)o[i]=Math.max(o[i],.6*(c/S)**2);break}}
+    f.set(o)}
+  for(const i of trap)f[i]=1;
+  return{f,w,h,x0,y0}}
+
+function upsample(R,s,W,H){                    // Catmull-Rom, with a ring of "outside" around the result
+  const{f,w,h}=R,w2=w*s+2,h2=h*s+2,tmp=new Float32Array((w*s)*h),g=new Float32Array(w2*h2).fill(-1),ph=[];
+  for(let q=0;q<s;q++){const u=(q+.5)/s-.5,o=Math.floor(u),t=u-o;ph.push([o,(-t+2*t*t-t*t*t)/2,(2-5*t*t+3*t*t*t)/2,(t+4*t*t-3*t*t*t)/2,(-t*t+t*t*t)/2])}
+  const cl=(v,m)=>v<0?0:v>m?m:v;
+  for(let x=0;x<w;x++)for(let q=0;q<s;q++){const[o,a,b,c,d]=ph[q],i0=cl(x+o-1,w-1),i1=cl(x+o,w-1),i2=cl(x+o+1,w-1),i3=cl(x+o+2,w-1);
+    for(let y=0;y<h;y++){const r=y*w;tmp[y*w*s+x*s+q]=a*f[r+i0]+b*f[r+i1]+c*f[r+i2]+d*f[r+i3]}}
+  const ws=w*s;
+  for(let y=0;y<h;y++)for(let q=0;q<s;q++){const[o,a,b,c,d]=ph[q],i0=cl(y+o-1,h-1)*ws,i1=cl(y+o,h-1)*ws,i2=cl(y+o+1,h-1)*ws,i3=cl(y+o+2,h-1)*ws,r=(y*s+q+1)*w2+1;
+    for(let x=0;x<ws;x++)g[r+x]=a*tmp[i0+x]+b*tmp[i1+x]+c*tmp[i2+x]+d*tmp[i3+x]}
+  return{g,w:w2,h:h2}}
+
+function contours(G,iso,s,x0,y0){              // marching squares; closed loops in image coordinates
+  const{g,w,h}=G,seen=new Uint8Array(w*h*2),out=[];
+  const px=v=>v<=0?0:v>=w-1?(w-2)/s:(v-.5)/s,py=v=>v<=0?0:v>=h-1?(h-2)/s:(v-.5)/s;
+  const point=e=>{const i=e>>1,x=i%w,y=(i/w)|0,a=g[i]-iso;
+    if(e&1){const t=a/(a-(g[i+w]-iso));return[x0+px(x),y0+(y===0?0:y+1===h-1?(h-2)/s:py(y+t))]}
+    const t=a/(a-(g[i+1]-iso));return[x0+(x===0?0:x+1===w-1?(w-2)/s:px(x+t)),y0+py(y)]};
+  for(let y=1;y<h-1;y++)for(let x=0;x<w-1;x++){const s0=(y*w+x)*2;
+    if(seen[s0]||!(g[y*w+x]>iso&&g[y*w+x+1]<=iso))continue;
+    const pts=[];let e=s0,cx=x,cy=y;           // enter the cell below this horizontal edge
+    do{seen[e]=1;pts.push(point(e));
+      const i=cy*w+cx,a=g[i]>iso,b=g[i+1]>iso,c=g[i+w+1]>iso,d=g[i+w]>iso;
+      const T=i*2,Bt=(i+w)*2,Lf=i*2+1,Rt=(i+1)*2+1;let n;
+      if(a!==b&&b!==c&&c!==d){const m=(g[i]+g[i+1]+g[i+w]+g[i+w+1])/4>iso;
+        n=(m===a)?(e===T?Rt:e===Rt?T:e===Lf?Bt:Lf):(e===T?Lf:e===Lf?T:e===Rt?Bt:Rt)}
+      else n=(a!==b&&e!==T)?T:(b!==c&&e!==Rt)?Rt:(c!==d&&e!==Bt)?Bt:Lf;
+      if(n===T)cy--;else if(n===Bt)cy++;else if(n===Lf)cx--;else cx++;
+      e=n}while(e!==s0);
+    if(pts.length>3)out.push(pts)}
+  return out}
+
+const area=p=>{let a=0;for(let i=0,j=p.length-1;i<p.length;j=i++)a+=p[j][0]*p[i][1]-p[i][0]*p[j][1];return a/2};
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],len=a=>Math.hypot(a[0],a[1]),unit=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l]},dot=(a,b)=>a[0]*b[0]+a[1]*b[1],cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+
+function resample(p){let per=0;const n=p.length,L=[0];for(let i=0;i<n;i++){per+=len(sub(p[(i+1)%n],p[i]));L.push(per)}
+  const m=Math.max(12,Math.round(per/.4)),st=per/m,o=[];
+  for(let k=0,i=0;k<m;k++){const d=k*st;while(i<n-1&&L[i+1]<d)i++;const l=L[i+1]-L[i],t=l?(d-L[i])/l:0,a=p[i],b=p[(i+1)%n];o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}
+  return{p:o,step:st,per}}
+
+function ellipse(p,ar){                        // is this outline a circle or an ellipse?
+  let cx=0,cy=0,n=p.length;const A=area(p);
+  for(let i=0,j=n-1;i<n;j=i++){const c=cross(p[j],p[i]);cx+=(p[j][0]+p[i][0])*c;cy+=(p[j][1]+p[i][1])*c}cx/=6*A;cy/=6*A;
+  let xx=0,yy=0,xy=0;
+  for(let i=0,j=n-1;i<n;j=i++){const a=p[j][0]-cx,b=p[j][1]-cy,c=p[i][0]-cx,d=p[i][1]-cy,q=a*d-c*b;xx+=q*(a*a+a*c+c*c);yy+=q*(b*b+b*d+d*d);xy+=q*(a*d+2*a*b+2*c*d+c*b)}
+  xx/=12*A;yy/=12*A;xy/=24*A;
+  const m=(xx+yy)/2,r=Math.hypot((xx-yy)/2,xy);let a=2*Math.sqrt(m+r),b=2*Math.sqrt(Math.max(1e-9,m-r)),th=Math.atan2(2*xy,xx-yy)/2;
+  if(b<.9||a/b>12)return null;
+  if(a-b<Math.max(.25,.02*a)){a=b=Math.sqrt(a*b);th=0}
+  else if(Math.abs(th)<.035)th=0;else if(Math.abs(Math.abs(th)-Math.PI/2)<.035)th=Math.PI/2;
+  const tol=Math.min(.4,.05+.09*b),co=Math.cos(th),si=Math.sin(th);
+  for(const q of p){const x=q[0]-cx,y=q[1]-cy,u=(x*co+y*si)/a,v=(y*co-x*si)/b;if(Math.abs(Math.hypot(u,v)-1)*b>tol)return null}
+  return{cx,cy,a,b,th}}
+
+function fitLine(p,i,j,snap){                  // least-squares line through p[i..j]; sag = how much it bows
+  let n=j-i+1,mx=0,my=0;for(let k=i;k<=j;k++){mx+=p[k][0];my+=p[k][1]}mx/=n;my/=n;
+  let xx=0,yy=0,xy=0;for(let k=i;k<=j;k++){const a=p[k][0]-mx,b=p[k][1]-my;xx+=a*a;yy+=b*b;xy+=a*b}
+  const th=Math.atan2(2*xy,xx-yy)/2;let d=[Math.cos(th),Math.sin(th)];const ch=sub(p[j],p[i]);if(dot(d,ch)<0)d=[-d[0],-d[1]];
+  const L=len(ch);
+  if(snap){const am=L<4?.4:.06;if(Math.abs(d[1])*L<.5&&Math.abs(d[1])<am)d=[Math.sign(d[0]),0];else if(Math.abs(d[0])*L<.5&&Math.abs(d[0])<am)d=[0,Math.sign(d[1])]}
+  let mxd=0,e=0,m=0,em=0,mm=0;const third=Math.max(1,n/4|0);
+  for(let k=i;k<=j;k++){const v=cross(d,[p[k][0]-mx,p[k][1]-my]);mxd=Math.max(mxd,Math.abs(v));if(k-i<third||j-k<third){e+=v;m++}else{em+=v;mm++}}
+  return{o:[mx,my],d,max:mxd,sag:mm&&m?Math.abs(e/m-em/mm):0,L}}
+
+function simplify(p,i,j,tol,out){              // Douglas-Peucker key points
+  const st=[[i,j]];while(st.length){const[a,b]=st.pop();const d=unit(sub(p[b],p[a]));let m=tol,k=-1;
+    for(let q=a+1;q<b;q++){const v=Math.abs(cross(d,sub(p[q],p[a])));if(v>m){m=v;k=q}}
+    if(k<0)out.push(b);else{st.push([k,b]);st.push([a,k])}}}
+
+function bezier(p,t1,t2,tol,out,depth){        // Schneider's fit (Graphics Gems, 1990)
+  const n=p.length,a=p[0],z=p[n-1],D=len(sub(z,a));
+  if(n<3){const d=D/3;out.push([[a[0]+t1[0]*d,a[1]+t1[1]*d],[z[0]+t2[0]*d,z[1]+t2[1]*d],z]);return}
+  let u=[0];for(let i=1;i<n;i++)u.push(u[i-1]+len(sub(p[i],p[i-1])));const tot=u[n-1]||1;u=u.map(v=>v/tot);
+  let worst=0,at=n>>1,best=null,be=1e9;
+  for(let it=0;it<6;it++){
+    let c00=0,c01=0,c11=0,x0=0,x1=0;
+    for(let i=0;i<n;i++){const t=u[i],s=1-t,b0=s*s*s,b1=3*s*s*t,b2=3*s*t*t,b3=t*t*t;
+      const r=[p[i][0]-a[0]*(b0+b1)-z[0]*(b2+b3),p[i][1]-a[1]*(b0+b1)-z[1]*(b2+b3)];
+      c00+=b1*b1;c01+=b1*b2*dot(t1,t2);c11+=b2*b2;x0+=b1*dot(t1,r);x1+=b2*dot(t2,r)}
+    const det=c00*c11-c01*c01;let al=det?(x0*c11-x1*c01)/det:0,be2=det?(c00*x1-c01*x0)/det:0;
+    if(!(al>D*.02&&be2>D*.02&&al<tot*2&&be2<tot*2))al=be2=(D||tot)/3;
+    const b=[a,[a[0]+t1[0]*al,a[1]+t1[1]*al],[z[0]+t2[0]*be2,z[1]+t2[1]*be2],z];
+    worst=0;const nu=u.slice();
+    for(let i=1;i<n-1;i++){const t=u[i],s=1-t;let q=[0,0],d1=[0,0],d2=[0,0];
+      for(let k=0;k<2;k++){q[k]=s*s*s*b[0][k]+3*s*s*t*b[1][k]+3*s*t*t*b[2][k]+t*t*t*b[3][k];
+        d1[k]=3*(s*s*(b[1][k]-b[0][k])+2*s*t*(b[2][k]-b[1][k])+t*t*(b[3][k]-b[2][k]));d2[k]=6*(s*(b[2][k]-2*b[1][k]+b[0][k])+t*(b[3][k]-2*b[2][k]+b[1][k]))}
+      const r=sub(q,p[i]),e=len(r);if(e>worst){worst=e;at=i}
+      const den=dot(d1,d1)+dot(r,d2);if(den)nu[i]=Math.max(0,Math.min(1,t-dot(r,d1)/den))}
+    if(worst<be){be=worst;best=[b[1],b[2],b[3],at]}
+    if(worst<tol||worst>tol*6)break;u=nu}
+  if(be<tol||depth>12){out.push(best.slice(0,3));return}
+  at=Math.max(1,Math.min(n-2,best[3]));const k=Math.max(1,Math.min(3,at,n-1-at)),tc=unit(sub(p[at-k],p[at+k]));
+  bezier(p.slice(0,at+1),t1,tc,tol,out,depth+1);bezier(p.slice(at),[-tc[0],-tc[1]],t2,tol,out,depth+1)}
+
+const F2=v=>{const s=(Math.round(v*100)/100).toString();return s==='-0'?'0':s},PT=q=>F2(q[0])+' '+F2(q[1]);
+
+function relax(p,step,sigma){                  // smooth an open run of points, ends fixed
+  let q=p;for(let k=Math.round(2*(sigma/step)**2);k>0;k--){const o=q.slice();for(let i=1;i<q.length-1;i++)o[i]=[(q[i-1][0]+2*q[i][0]+q[i+1][0])/4,(q[i-1][1]+2*q[i][1]+q[i+1][1])/4];q=o}
+  return q}
+
+function outline(raw,o){                       // one closed contour -> SVG path data
+  const{p:P,step,per}=resample(raw),n=P.length;let tol=o.smooth*(per>120?1.5:1);
+  if(o.snap){const e=ellipse(P);if(e){const c=[Math.cos(e.th)*e.a,Math.sin(e.th)*e.a],r=F2(e.a)+' '+F2(e.b)+' '+F2(e.th*180/Math.PI);
+    return{d:`M${PT([e.cx-c[0],e.cy-c[1]])}A${r} 1 1 ${PT([e.cx+c[0],e.cy+c[1]])}A${r} 1 1 ${PT([e.cx-c[0],e.cy-c[1]])}Z`,n:2}}}
+  const at=i=>P[((i%n)+n)%n],wide=2*Math.abs(area(P))/per,k=Math.max(2,Math.min(n>>2,Math.round(Math.max(.8,Math.min(2,wide*.7))/step)));
+  if(wide<2.6&&per<200)tol=Math.min(tol,o.smooth*.6);
+  const turn=[];for(let i=0;i<n;i++){const a=sub(P[i],at(i-k)),b=sub(at(i+k),P[i]);turn.push(Math.abs(Math.atan2(cross(a,b),dot(a,b))))}
+  let cs=[];for(let i=0;i<n;i++){if(turn[i]<.87)continue;let ok=1;for(let j=1;j<=k&&ok;j++)if(turn[((i-j)%n+n)%n]>turn[i]||turn[(i+j)%n]>=turn[i])ok=0;if(ok)cs.push(i)}
+  const smoothStart=!cs.length;
+  if(smoothStart){                             // start at the end of the longest straight run, if there is one
+    const Q=P.concat([P[0]]),key=[0];simplify(Q,0,n,.3,key);let b=0,m=0;for(let i=1;i<key.length;i++)if(key[i]-key[i-1]>m){m=key[i]-key[i-1];b=key[i-1]}cs=[b%n]}
+  const pieces=[];
+  cs.forEach((c,q)=>{const e=q+1<cs.length?cs[q+1]:cs[0]+n;let pts=[];for(let i=c;i<=e;i++)pts.push(at(i));
+    const run=(pts.length-1)*step;if(run>16)pts=relax(pts,step,Math.min(4*o.smooth,run/16,2.5));
+    const m=pts.length-1,tr=Math.min(Math.round(.9/step),Math.floor(m*.22)),hard=!smoothStart;
+    const one=fitLine(pts,tr,m-tr,o.snap);
+    const cap=wide<2.6&&m*step<3.2;            // the blunt end of a thin stroke: keep its shape, do not force corners
+    if(cap){pieces.push({pts,start:hard});return}
+    if(hard&&(m*step<1.6||(one.max<Math.max(wide<2.6&&run<30?.2:.3,tol*.8*(wide<2.6&&run<30?.7:1),run>30?.5:0)&&one.sag<.22))){pieces.push({line:one,pts,start:hard});return}
+    const key=[0];simplify(pts,0,m,.3,key);let last=0,first=true;
+    const curve=(a,b)=>{if(b>a){pieces.push({pts:pts.slice(a,b+1),start:hard&&first});first=false}};
+    for(let i=1;i<key.length;i++){let a=key[i-1],b=key[i],L=(b-a)*step;if(L<6)continue;
+      const t=Math.max(1,Math.min(Math.round(1.5/step),Math.floor((b-a)*.12))),l=fitLine(pts,a+t,b-t,o.snap);
+      if(l.sag>.09||l.max>.3)continue;
+      const A=a===0?0:a+t,B=b===m?m:b-t;
+      curve(last,A);pieces.push({line:l,pts:pts.slice(A,B+1),start:hard&&first});first=false;last=B}
+    curve(last,m)});
+  const N=pieces.length,node=[];
+  for(let i=0;i<N;i++){const a=pieces[(i+N-1)%N],b=pieces[i],c=b.pts[0];let v=c;const pr=l=>{const t=dot(sub(c,l.o),l.d);return[l.o[0]+l.d[0]*t,l.o[1]+l.d[1]*t]};
+    if(N>1&&a.line&&b.line){const x=cross(a.line.d,b.line.d);
+      if(Math.abs(x)>.15){const t=cross(sub(b.line.o,a.line.o),b.line.d)/x,q=[a.line.o[0]+a.line.d[0]*t,a.line.o[1]+a.line.d[1]*t];v=len(sub(q,c))<1.6?q:pr(a.line.L>b.line.L?a.line:b.line)}
+      else v=pr(a.line.L>b.line.L?a.line:b.line)}
+    else if(N>1&&a.line)v=pr(a.line);else if(b.line&&N>1)v=pr(b.line);
+    node.push(v)}
+  let d='M'+PT(node[0]),segs=0;const flat=[node[0]];
+  pieces.forEach((b,i)=>{const s=node[i],e=node[(i+1)%N],nx=pieces[(i+1)%N],pv=pieces[(i+N-1)%N];
+    if(b.line){if(i<N-1)d+='L'+PT(e);segs++;flat.push(e);return}
+    const m=b.pts.length-1,cut=Math.round(.7/step),lo=b.start?Math.min(cut,m/4|0):0,hi=nx.start?Math.min(cut,m/4|0):0;
+    const mid=b.pts.slice(lo+1,m-hi),q=[s,...mid,e];
+    const w=Math.max(1,Math.min(Math.round(1.5/step),q.length-1));
+    let t1=unit(sub(q[w],q[0])),t2=unit(sub(q[q.length-1-w],q[q.length-1]));
+    if(!b.start&&pv.line&&N>1)t1=pv.line.d;if(!nx.start&&nx.line&&N>1)t2=[-nx.line.d[0],-nx.line.d[1]];
+    if(N===1&&smoothStart){t1=unit(sub(q[w],q[q.length-1-w]));t2=[-t1[0],-t1[1]]}
+    const out=[];bezier(q,t1,t2,tol,out,0);let u=s;for(const c of out){for(let t=.125;t<=1;t+=.125){const v=1-t;flat.push([0,1].map(z=>v*v*v*u[z]+3*v*v*t*c[0][z]+3*v*t*t*c[1][z]+t*t*t*c[2][z]))}u=c[2];d+='C'+c.map(PT).join(' ');segs++}});
+  // If the fit changed the size of the shape, fall back to a plain polygon through the contour.
+  const a0=area(P);if(Math.abs(area(flat)-a0)>Math.max(.12*Math.abs(a0),.25*Math.min(1,per/20))&&Math.abs(area(flat)-a0)>.06*per){
+    const Q=P.concat([P[0]]),key=[0];simplify(Q,0,n>>1,.12,key);simplify(Q,n>>1,n,.12,key);
+    return{d:'M'+key.slice(0,-1).map(i=>PT(P[i%n])).join('L')+'Z',n:key.length-1}}
+  return{d:d+'Z',n:segs}}
+
+function inside(q,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>q[1])!==(p[j][1]>q[1])&&q[0]<(p[j][0]-p[i][0])*(q[1]-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c}
+
+function trace(img,opt,progress){
+  const o=Object.assign({sens:5,boost:1,weight:0,smooth:.3,speckle:2,snap:true,bw:false,palette:null},opt),say=progress||(()=>{});
+  const P=planes(img);if(o.bw){P.U.fill(0);P.V.fill(0)}
+  const F=flatMap(P,14),R=lineMap(P);let pal;
+  if(o.palette)pal=o.palette.map(c=>toYC(...c));
+  else{pal=findPalette(P,F,R,o.sens);
+    if(o.bw){                                  // keep the paper and the colour furthest from it
+      const b=pal[background(P,pal)];let f=pal[0];for(const c of pal)if(Math.abs(c[0]-b[0])>Math.abs(f[0]-b[0]))f=c;pal=f===b?[b]:[b,f]}}
+  say(.2);
+  const bg=background(P,pal),L=unmix(P,F,R,pal);say(.4);
+  clean(P,F,R,pal,L,bg,o.speckle);say(.5);
+  const cnt=pal.map(()=>0);let off=0; // off = pixels the flat colours do not reproduce
+  for(let i=0;i<P.N;i++){const a=pal[L.A[i]],b=pal[L.B[i]]||a,t=L.T[i];cnt[L.A[i]]++;
+    if(Math.hypot(P.Y[i]-a[0]-t*(b[0]-a[0]),P.U[i]-a[1]-t*(b[1]-a[1]),P.V[i]-a[2]-t*(b[2]-a[2]))>9)off++}
+  const order=pal.map((_,k)=>k).filter(k=>k!==bg).sort((a,b)=>cnt[b]-cnt[a]),rank=[];rank[bg]=-1;order.forEach((k,i)=>rank[k]=i);
+  const s=P.N<5e6?2:1,layers=[];
+  order.forEach((k,q)=>{const R=layerField(P,L,k,rank,o.boost,pal);
+    if(R){const G=upsample(R,s);
+      const cs=contours(G,-o.weight,s,R.x0,R.y0).map(p=>({p,a:area(p)})).filter(c=>Math.abs(c.a)>=Math.max(.4,o.speckle*.5));
+      const outer=cs.filter(c=>c.a>0),shapes=outer.map(c=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const v of c.p){if(v[0]<x0)x0=v[0];if(v[0]>x1)x1=v[0];if(v[1]<y0)y0=v[1];if(v[1]>y1)y1=v[1]}
+        const r=outline(c.p,o);return{c,x0,x1,y0,y1,d:r.d,n:r.n}}).sort((a,b)=>a.c.a-b.c.a);
+      for(const h of cs)if(h.a<0){const v=h.p[0],z=shapes.find(z=>z.c.a>-h.a&&v[0]>=z.x0&&v[0]<=z.x1&&v[1]>=z.y0&&v[1]<=z.y1&&inside(v,z.c.p));if(z){const r=outline(h.p,o);z.d+=r.d;z.n+=r.n}}
+      shapes.reverse();
+      if(shapes.length)layers.push({k,paths:shapes.map(z=>z.d),nodes:shapes.reduce((a,z)=>a+z.n,0)})}
+    say(.5+.5*(q+1)/order.length)});
+  return{width:P.W,height:P.H,bg,palette:pal.map(toRGB),layers,unexplained:L.bad,off:off/P.N}}
+// MODEL END
+</script>
+
+<script>
+const $=id=>document.getElementById(id),MAXPX=12e6;
+const DEF={sens:5,boost:1,weight:0,smooth:.3,speckle:2};
+const SL=[['sens','Colour detail',1,8,1,v=>v,'Higher keeps pale tints apart; lower merges similar colours.'],
+ ['boost','Thin-line recovery',0,2.5,.1,v=>v.toFixed(1),'Raise it if hairlines break up; lower it if letters fill in.'],
+ ['weight','Line weight',-.6,.6,.05,v=>(v>0?'+':'')+v.toFixed(2),''],
+ ['smooth','Smoothing',.1,1.2,.05,v=>v.toFixed(2)+' px','How far a curve may stray from the edge.'],
+ ['speckle','Ignore specks under',0,60,1,v=>v+' px²','']];
+let S={...DEF},img=null,name='drawing',res=null,colours=[],fixed=null,view={x:0,y:0,z:1},split=.5,worker=null,url=null,timer=0,loadId=0,warnSize='';
+
+$('sliders').innerHTML=SL.map(([k,l,a,b,s,,n])=>`<div class="f"><label for="s-${k}">${l}<output id="o-${k}"></output></label><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}">${n?`<p class="note" style="margin:0">${n}</p>`:''}</div>`).join('');
+function showSliders(){for(const[k,,,,,f]of SL){$('s-'+k).value=S[k];$('o-'+k).textContent=f(S[k])}}
+for(const[k,,,,,f]of SL)$('s-'+k).oninput=e=>{S[k]=+e.target.value;$('o-'+k).textContent=f(S[k]);if(k==='sens')fixed=null;queue()};
+$('snap').onchange=()=>queue();$('bw').onchange=()=>{fixed=null;queue()};$('trans').onchange=()=>draw();
+$('reset').onclick=()=>{S={...DEF};fixed=null;$('snap').checked=true;$('bw').checked=$('trans').checked=false;showSliders();queue()};
+showSliders();
+
+const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+function say(t,bad){$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').classList.toggle('bad',!!bad)}
+
+async function load(blob,n){
+  if(!blob)return;const id=++loadId;let bmp;
+  try{bmp=await decode(blob)}catch(e){if(id===loadId)say('This file could not be opened as an image. Try a JPG, PNG, WebP or GIF.',true);return}
+  if(id!==loadId)return;
+  let w=bmp.width,h=bmp.height;const k=Math.min(1,Math.sqrt(MAXPX/(w*h)));
+  warnSize=k<1?`The image was scaled down from ${w} × ${h} to keep tracing quick. `:'';
+  w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(bmp,0,0,w,h);
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
+  img=x.getImageData(0,0,w,h);name=(n||'drawing').replace(/\.[^.]+$/,'')||'drawing';res=null;fixed=null;say('');
+  $('drop').hidden=true;$('work').hidden=$('ctl').hidden=false;$('wrap').classList.remove('empty');
+  $('dsvg').disabled=$('dpng').disabled=true;$('stat').textContent='';$('pal').innerHTML='';
+  build();fit();run()}
+async function decode(blob){
+  const u=URL.createObjectURL(blob);try{const i=new Image();i.src=u;await i.decode();if(!i.naturalWidth)throw Error('no size');return i}finally{setTimeout(()=>URL.revokeObjectURL(u),0)}}
+
+function queue(){clearTimeout(timer);timer=setTimeout(run,180)}
+let workerUrl;
+function run(){
+  if(!img)return;clearTimeout(timer);if(worker)worker.terminate();
+  workerUrl=workerUrl||URL.createObjectURL(new Blob([$('model').textContent+';onmessage=e=>{const r=trace(e.data.img,e.data.o,p=>postMessage({p}));postMessage({r})}'],{type:'text/javascript'}));
+  const w=worker=new Worker(workerUrl),t0=performance.now();$('busy').hidden=false;$('busy').textContent='Tracing…';
+  const done=()=>{w.terminate();if(worker===w)worker=null;$('busy').hidden=true};
+  w.onmessage=e=>{if(worker!==w)return;if(e.data.p!==undefined){$('busy').textContent=`Tracing… ${Math.round(e.data.p*100)}%`;return}
+    done();const old=fixed;res=e.data.r;res.ms=performance.now()-t0;colours=old?old.map(f=>f.out):res.palette.map(hex);fixed=old||res.palette.map((c,i)=>({c,out:colours[i]}));
+    $('dsvg').disabled=$('dpng').disabled=false;verdict();palette();draw()};
+  w.onerror=e=>{if(worker!==w)return;done();say('Tracing failed: '+(e.message||'unknown error')+'. Try a smaller image.',true)};
+  // Colours the user edited or merged are kept; otherwise they are detected again.
+  w.postMessage({img:{data:img.data,width:img.width,height:img.height},o:{...S,snap:$('snap').checked,bw:$('bw').checked,palette:fixed?fixed.map(f=>f.c):null}})}
+
+function verdict(){const u=res.unexplained,f=res.off,n=res.palette.length;
+  if(!res.layers.length)say(warnSize+'No shapes found: the image looks like a single flat colour. Try a higher colour detail.',true);
+  else if(u>.12||f>.1||n>=24)say(warnSize+'This looks like a photograph or a drawing with a lot of shading. The result will be made of flat patches; a tracer cannot reproduce it faithfully.',true);
+  else if(u>.03||f>.05||n>=16)say(warnSize+'Part of this image has shading or heavy JPG noise. Zoom in and compare before you use the result.');
+  else say(warnSize)}
+
+function palette(){$('pal').innerHTML='';
+  fixed.forEach((f,i)=>{const d=document.createElement('div');d.className='sw';const c=document.createElement('input');c.type='color';c.value=f.out;c.title=f.out+(i===res.bg?' (background)':'');c.setAttribute('aria-label','Colour '+c.title);
+    c.oninput=()=>{f.out=colours[i]=c.value;c.title=c.value;draw()};d.append(c);
+    if(fixed.length>2){const b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Merge '+f.out+' into the nearest colour');b.onclick=()=>{fixed=fixed.filter(g=>g!==f);run()};d.append(b)}
+    $('pal').append(d)})}
+
+const layersSVG=()=>res.layers.map(l=>`<g fill="${colours[l.k]}" fill-rule="evenodd">\n${l.paths.map(d=>`<path d="${d}"/>`).join('\n')}\n</g>`).join('\n');
+const bgSVG=()=>$('trans').checked?'':`<rect width="${res.width}" height="${res.height}" fill="${colours[res.bg]}"/>\n`;
+const makeSVG=()=>`<svg xmlns="http://www.w3.org/2000/svg" width="${res.width}" height="${res.height}" viewBox="0 0 ${res.width} ${res.height}">\n${bgSVG()}${layersSVG()}\n</svg>\n`;
+
+function build(){$('svg').innerHTML=`<defs><clipPath id="cl"><rect id="clr"/></clipPath><clipPath id="cr"><rect id="crr"/></clipPath></defs>
+ <g clip-path="url(#cl)"><image href="${url}" width="${img.width}" height="${img.height}" preserveAspectRatio="none"/></g><g clip-path="url(#cr)"><g id="out"></g></g>`}
+function draw(){if(!res)return;$('out').innerHTML=bgSVG()+layersSVG();
+  const n=res.layers.reduce((a,l)=>a+l.paths.length,0),kb=new Blob([makeSVG()]).size/1024;
+  $('stat').textContent=`${res.width} × ${res.height} px · ${n} shape${n===1?'':'s'} · SVG ${kb<1000?Math.max(1,Math.round(kb))+' kB':(kb/1024).toFixed(1)+' MB'}`;pngNote()}
+function pngNote(){const s=+$('scale').value;$('pngsize').textContent=`PNG will be ${img.width*s} × ${img.height*s} px.`}
+$('scale').onchange=pngNote;
+
+const box=()=>$('stage').getBoundingClientRect();
+function place(){const b=box(),w=b.width/view.z,h=b.height/view.z,m=view.x+w*split;
+  $('svg').setAttribute('viewBox',`${view.x} ${view.y} ${w} ${h}`);
+  const r=(e,x,W)=>{e.setAttribute('x',x);e.setAttribute('y',view.y);e.setAttribute('width',Math.max(0,W));e.setAttribute('height',h)};
+  r($('clr'),view.x,w*split);r($('crr'),m,w*(1-split));$('split').style.left=split*100+'%';$('split').setAttribute('aria-valuenow',Math.round(split*100))}
+function fit(){const b=box(),z=Math.min(b.width/img.width,b.height/img.height)*.96;view={z,x:(img.width-b.width/z)/2,y:(img.height-b.height/z)/2};place()}
+function zoom(f,cx,cy){const b=box();cx=cx??b.width/2;cy=cy??b.height/2;const z=Math.max(.02,Math.min(80,view.z*f));view.x+=cx/view.z-cx/z;view.y+=cy/view.z-cy/z;view.z=z;place()}
+$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('fit').onclick=fit;
+$('stage').addEventListener('wheel',e=>{e.preventDefault();const b=box();zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*(e.ctrlKey?.01:.004)),e.clientX-b.left,e.clientY-b.top)},{passive:false});
+const ptr=new Map();
+$('stage').addEventListener('pointerdown',e=>{if(e.target===$('split')||e.button)return;$('stage').setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);$('stage').classList.add('pan')});
+$('stage').addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+  if(ptr.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;place()}
+  else{const q=[...ptr].find(([k])=>k!==e.pointerId)[1],b=box(),d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(n[0]-q[0],n[1]-q[1]);if(d0>0)zoom(d1/d0,(n[0]+q[0])/2-b.left,(n[1]+q[1])/2-b.top)}
+  ptr.set(e.pointerId,n)});
+for(const t of['pointerup','pointercancel'])$('stage').addEventListener(t,e=>{ptr.delete(e.pointerId);if(!ptr.size)$('stage').classList.remove('pan')});
+const sp=$('split');sp.onpointerdown=e=>{sp.setPointerCapture(e.pointerId);e.stopPropagation()};
+sp.onpointermove=e=>{if(!sp.hasPointerCapture(e.pointerId))return;const b=box();split=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));place()};
+sp.onkeydown=e=>{const d={ArrowLeft:-.02,ArrowRight:.02}[e.key];if(d){split=Math.max(0,Math.min(1,split+d));place();e.preventDefault()}};
+new ResizeObserver(()=>{if(img&&!$('work').hidden)place()}).observe($('stage'));
+
+function save(blob,n){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+async function makePNG(s){const u=URL.createObjectURL(new Blob([makeSVG().replace(/width="\d+" height="\d+"/,`width="${res.width*s}" height="${res.height*s}"`)],{type:'image/svg+xml'}));
+  try{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=res.width*s;c.height=res.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+    return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('too large')),'image/png'))}finally{URL.revokeObjectURL(u)}}
+$('dsvg').onclick=()=>save(new Blob([makeSVG()],{type:'image/svg+xml'}),name+'.svg');
+$('dpng').onclick=async()=>{const b=$('dpng');b.disabled=true;try{save(await makePNG(+$('scale').value),name+'.png')}catch(e){say('This browser cannot make a PNG that large. Pick a smaller size.',true)}b.disabled=false};
+
+$('pick').onclick=$('other').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)load(f,f.name)};
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();load(f,f.name)}});
+let over=0;addEventListener('dragenter',e=>{over++;document.body.classList.add('over')});addEventListener('dragleave',()=>{if(--over<=0){over=0;document.body.classList.remove('over')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();over=0;document.body.classList.remove('over');const f=e.dataTransfer.files[0];if(f)load(f,f.name)});
+
+// A small ventilator-circuit schematic, saved as a mediocre JPG on purpose.
+function drawSample(k=1){const c=document.createElement('canvas');c.width=900*k;c.height=560*k;const x=c.getContext('2d');x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,900,560);
+  x.strokeStyle='#000';x.fillStyle='#000';x.lineWidth=2;x.font='600 24px Arial, sans-serif';x.fillText('Breathing circuit',40,48);x.font='16px Arial, sans-serif';
+  const b=(X,Y,w,h,f,t,r=0)=>{x.beginPath();x.roundRect(X,Y,w,h,r);x.fillStyle=f;x.fill();x.stroke();x.fillStyle='#000';x.textAlign='center';x.fillText(t,X+w/2,Y+h/2+6);x.textAlign='left'};
+  b(60,200,150,120,'#cfe0ff','Ventilator');b(330,110,130,60,'#ffe3b8','Humidifier',14);b(330,350,130,60,'#e3e6ea','Filter',14);
+  const l=(p,c='#000',w=2,d=[])=>{x.strokeStyle=c;x.lineWidth=w;x.setLineDash(d);x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.stroke();x.setLineDash([]);x.strokeStyle='#000';x.lineWidth=2};
+  const a=(X,Y,r,c)=>{x.save();x.translate(X,Y);x.rotate(r);x.fillStyle=c;x.beginPath();x.moveTo(0,0);x.lineTo(-14,-6);x.lineTo(-14,6);x.fill();x.restore()};
+  l([[210,230],[270,230],[270,140],[318,140]],'#1d5fd1',3);a(330,140,0,'#1d5fd1');l([[460,140],[600,140],[600,228]],'#1d5fd1',3);a(600,240,Math.PI/2,'#1d5fd1');
+  l([[600,300],[600,380],[472,380]],'#c8281e',3);a(460,380,Math.PI,'#c8281e');l([[330,380],[270,380],[270,290],[222,290]],'#c8281e',3);a(210,290,Math.PI,'#c8281e');
+  x.beginPath();x.arc(600,270,30,0,7);x.fillStyle='#fff';x.fill();x.stroke();x.fillStyle='#000';x.fillText('Y',595,276);l([[630,270],[690,270]]);
+  x.beginPath();x.ellipse(760,270,70,95,0,0,7);x.fillStyle='#f9d5d0';x.fill();x.stroke();x.fillStyle='#000';x.fillText('Lungs',738,276);
+  l([[400,170],[400,350]],'#777',1,[6,5]);x.font='13px Arial, sans-serif';x.fillText('Inspiratory limb',480,128);x.fillText('Expiratory limb',480,400);x.fillText('PEEP 5–10 cmH₂O',62,344);
+  x.lineWidth=1.5;x.beginPath();x.moveTo(60,500);for(let i=0;i<=340;i++){const t=i%110;x.lineTo(60+i,500-(t<45?50*(1-Math.exp(-t/14)):50*Math.exp(-(t-45)/14)))}x.stroke();x.fillText('Flow (L/min) over time',420,495);
+  return c}
+$('sample').onclick=()=>drawSample().toBlob(b=>load(b,'example.jpg'),'image/jpeg',.6);
+</script>
+</body>
+</html>
