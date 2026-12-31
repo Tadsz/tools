@@ -64,6 +64,13 @@ body.over .drop,body.over .stage{border-color:var(--accent)}
 input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--ink);height:26px}
 .chk{display:flex;gap:10px;align-items:center;min-height:38px;font-size:15px}
 .chk input{width:18px;height:18px;accent-color:var(--ink);flex:none}
+#lines{max-height:300px;overflow-y:auto;margin:8px 0 0;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+#lines div{display:flex;align-items:center;gap:8px;padding:4px 8px;border-bottom:1px solid var(--rule)}#lines div:last-child{border:0}
+#lines input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--ink)}
+#lines input[type=text]{flex:1;font:inherit;font-size:15px;color:var(--ink);background:none;border:0;padding:5px 2px;min-height:32px}
+#lines .off input[type=text]{color:var(--mute)}
+.fonts label{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.fonts select{flex:1;min-height:36px;padding:4px 8px;font-size:14px}
+select{font-size:15px}
 select{border:1px solid var(--rule);background:var(--bg);border-radius:10px;padding:8px;min-height:42px}
 .about{grid-column:1/-1;color:var(--mute);font-size:15px}
 summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
@@ -104,6 +111,17 @@ summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
   <div class="row"><button class="btn main" id="dsvg">SVG</button><button class="btn main" id="dpng">PNG</button>
    <select id="scale" aria-label="PNG size"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></div>
   <p class="note" id="pngsize"></p>
+  <h2>Text</h2>
+  <label class="chk"><input type="checkbox" id="ocr" checked>Recognise text and set it in a real font</label>
+  <p class="note" id="ocrnote" role="status" style="margin-top:0"></p>
+  <div id="textui" hidden>
+   <div id="lines" role="group" aria-label="Recognised text"></div>
+   <p class="note">Correct a line by typing. Untick it to trace the original shapes instead.</p>
+   <div class="fonts" id="fonts"></div>
+   <label class="chk"><input type="checkbox" id="live">Keep text editable in the SVG</label>
+   <p class="note" id="livenote" style="margin-top:0" hidden>The SVG then names the font instead of containing the letter shapes, so it looks right only where that font is installed.</p>
+  </div>
+  <div class="fonts" id="langrow"><label>Language <select id="lang"><option value="eng">English</option><option value="nld">Dutch</option><option value="deu">German</option><option value="fra">French</option><option value="spa">Spanish</option><option value="ita">Italian</option></select></label></div>
   <h2>Colours found</h2>
   <div class="pal" id="pal"></div>
   <p class="note">Click a colour to change it. × merges it into the nearest other colour.</p>
@@ -119,9 +137,12 @@ summary{cursor:pointer;color:var(--ink);font-weight:500;min-height:32px}
   <summary>How it works, and what it cannot do</summary>
   <ul>
    <li>The page finds the drawing's flat colours, decides for every blurred edge pixel which two colours it is a mix of, and uses the proportions to place the edge between pixels. The outlines are then fitted with straight lines, circles, ellipses and Bézier curves.</li>
-   <li>Text becomes shapes. It stays sharp at any size, but it cannot be selected or edited as text.</li>
+   <li>Text is read with <a href="https://github.com/naptha/tesseract.js">Tesseract</a> at any angle. Every word is then drawn in about 30 open fonts and compared with the image's own pixels. A word is replaced only if a font reproduces it; otherwise its shapes are traced. Untick “Recognise text” to trace everything.</li>
+   <li>Arial, Times New Roman, Courier New, Calibri, Cambria, Georgia and Segoe UI are matched by open fonts made to the same measurements. Other fonts get the closest match.</li>
+   <li>The first use downloads about 10 MB (Tesseract and the fonts, from jsDelivr). Your image is not sent anywhere.</li>
+   <li>Always check numbers and units against the original. Recognition can misread a character.</li>
    <li>Lines become filled outlines, not strokes with a width.</li>
-   <li>Detail the JPG has lost is not recovered. Very small text stays misshapen, so start from the largest version of the image you have.</li>
+   <li>Detail the JPG has lost is not recovered. Very small text may not be recognised and then stays misshapen, so start from the largest version of the image you have.</li>
    <li>Gradients and shadows turn into bands of flat colour.</li>
    <li>The PNG is drawn from the traced shapes, so it is clean as well as lossless.</li>
   </ul>
@@ -442,8 +463,9 @@ function outline(raw,o){                       // one closed contour -> SVG path
 
 function inside(q,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>q[1])!==(p[j][1]>q[1])&&q[0]<(p[j][0]-p[i][0])*(q[1]-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c}
 
-function trace(img,opt,progress){
-  const o=Object.assign({sens:5,boost:1,weight:0,smooth:.3,speckle:2,snap:true,bw:false,palette:null},opt),say=progress||(()=>{});
+const defaults=opt=>Object.assign({sens:5,boost:1,weight:0,smooth:.3,speckle:2,snap:true,bw:false,palette:null,mask:null},opt);
+function prepare(img,opt,progress){            // palette, and every pixel as a mix of two colours
+  const o=defaults(opt),say=progress||(()=>{});
   const P=planes(img);if(o.bw){P.U.fill(0);P.V.fill(0)}
   const F=flatMap(P,14),R=lineMap(P);let pal;
   if(o.palette)pal=o.palette.map(c=>toYC(...c));
@@ -452,7 +474,12 @@ function trace(img,opt,progress){
       const b=pal[background(P,pal)];let f=pal[0];for(const c of pal)if(Math.abs(c[0]-b[0])>Math.abs(f[0]-b[0]))f=c;pal=f===b?[b]:[b,f]}}
   say(.2);
   const bg=background(P,pal),L=unmix(P,F,R,pal);say(.4);
+  if(o.mask)for(let i=0;i<P.N;i++)if(o.mask[i]){L.A[i]=o.mask[i]-1;L.B[i]=255;L.T[i]=0;L.M[i]=1<<L.A[i]} // letters that a font replaces
   clean(P,F,R,pal,L,bg,o.speckle);say(.5);
+  return{P,F,R,pal,bg,L}}
+
+function trace(img,opt,progress){
+  const o=defaults(opt),say=progress||(()=>{}),{P,pal,bg,L}=prepare(img,o,say);
   const cnt=pal.map(()=>0);let off=0; // off = pixels the flat colours do not reproduce
   for(let i=0;i<P.N;i++){const a=pal[L.A[i]],b=pal[L.B[i]]||a,t=L.T[i];cnt[L.A[i]]++;
     if(Math.hypot(P.Y[i]-a[0]-t*(b[0]-a[0]),P.U[i]-a[1]-t*(b[1]-a[1]),P.V[i]-a[2]-t*(b[2]-a[2]))>9)off++}
@@ -468,6 +495,491 @@ function trace(img,opt,progress){
       if(shapes.length)layers.push({k,paths:shapes.map(z=>z.d),nodes:shapes.reduce((a,z)=>a+z.n,0)})}
     say(.5+.5*(q+1)/order.length)});
   return{width:P.W,height:P.H,bg,palette:pal.map(toRGB),layers,unexplained:L.bad,off:off/P.N}}
+// ---------------------------------------------------------------- text
+// findText -> lines of letter-sized shapes at any angle, with a clean picture of each for the OCR.
+// fitText  -> draws the words that were read in every candidate font, compares them with the image's own pixels,
+//             and keeps a word only where a font reproduces them.
+
+// How much a shape looks like a plain filled strip, at any angle: .9 or more for a piece of a dashed line, less for a 1 or a 7.
+// fill = its area against that of the rectangle with the same spread; 0 if it is not elongated.
+function strip(px,ink,W){let n=0,a=0,b=0;const w=[];for(const i of px){const v=ink(i);w.push(v);n+=v;a+=v*(i%W);b+=v*((i/W)|0)}a/=n;b/=n;
+  let p=0,q=0,r=0;px.forEach((i,j)=>{const x=i%W-a,y=((i/W)|0)-b;p+=w[j]*x*x;q+=w[j]*y*y;r+=w[j]*x*y});p=p/n-1/12;q=q/n-1/12;r/=n;
+  const m=(p+q)/2,d=Math.hypot((p-q)/2,r),lo=Math.max(.02,m-d);return{a,b,th:Math.atan2(2*r,p-q)/2,len:Math.sqrt(12*(m+d)),fill:m+d<2.6*lo?0:n/(12*Math.sqrt((m+d)*lo))}}
+function parts(P,L,pal,bg){                    // letter-sized shapes, whatever box, chart or page they sit on
+  const{W,H,N}=P,{A,B,T}=L,id=new Int32Array(N).fill(-1),st=new Int32Array(N),C=[],lim=Math.max(90,.1*Math.max(W,H));
+  for(let s=0;s<N;s++){if(id[s]>=0)continue;const k=A[s],q=C.length;let n=0,e=1,x0=W,x1=0,y0=H,y1=0;st[0]=s;id[s]=q;
+    while(n<e){const i=st[n++],x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x&&id[i-1]<0&&A[i-1]===k){id[i-1]=q;st[e++]=i-1}if(x<W-1&&id[i+1]<0&&A[i+1]===k){id[i+1]=q;st[e++]=i+1}
+      if(y&&id[i-W]<0&&A[i-W]===k){id[i-W]=q;st[e++]=i-W}if(y<H-1&&id[i+W]<0&&A[i+W]===k){id[i+W]=q;st[e++]=i+W}}
+    C.push({k,n,x0,x1,y0,y1,up:-1,kids:0,deep:0,odd:0,paper:false,adj:new Map()})}
+  const touch=(a,b)=>{if(a!==b){C[a].adj.set(b,(C[a].adj.get(b)||0)+1);C[b].adj.set(a,(C[b].adj.get(a)||0)+1)}};
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){if(x<W-1)touch(id[i],id[i+1]);if(y<H-1)touch(id[i],id[i+W])}
+  const big=c=>c.x1-c.x0>=lim||c.y1-c.y0>=lim,box=c=>(c.x1-c.x0+1)*(c.y1-c.y0+1);
+  C.forEach((c,q)=>{let b=1e12;for(const j of c.adj.keys()){const d=C[j];if(d.x0<=c.x0&&d.x1>=c.x1&&d.y0<=c.y0&&d.y1>=c.y1&&box(d)>box(c)&&box(d)<b){b=box(d);c.up=j}}});
+  const order=C.map((_,i)=>i).sort((a,b)=>box(C[a])-box(C[b]));
+  const seen=new Set();
+  for(const q of order){const c=C[q],u=C[c.up];if(!u||c.n<12||Math.max(c.x1-c.x0,c.y1-c.y0)<5||!(c.n>.012*box(u)||box(u)>40*box(c)))continue; // noise inside a letter does not make it a box
+    if(dist(pal[c.k],pal[u.k])<45){u.deep=Math.max(u.deep,c.deep);continue}
+    u.deep=Math.max(u.deep,c.deep+1);seen.add(q);let next=false;for(const j of c.adj.keys())if(j!==c.up&&C[j].up===c.up&&seen.has(j))next=true;if(!next)u.kids++}
+  const ring=c=>c.n/box(c)<.35;
+  for(const q of order.reverse()){const c=C[q],u=C[c.up]; // from the outside in: what is paper, what is ink?
+    if(big(c)||!u&&c.k===bg&&c.n>400||u&&u.paper&&dist(pal[c.k],pal[u.k])<30){c.paper=true;continue} // the last: a tint of the paper, as JPG leaves between letters
+    if(c.deep>=2||c.kids>=3||(u&&u.paper&&!big(u)&&ring(u)&&u.deep>=2))c.paper=true;
+    if(u&&u.paper&&ring(u)&&c.k===bg&&c.n>60)c.paper=true}
+  // Thin or grey letters have no palette colour of their own and end up as paper: take them back where they stand out from it
+  const faint=new Uint8Array(N),off=(i,a)=>dist([P.Y[i],P.U[i],P.V[i]],a);
+  for(let i=0;i<N;i++){const c=C[id[i]];if(!c.paper)continue;const a=pal[c.k],d=off(i,a);if(d<28)continue;const x=i%W,y=(i/W)|0;let m=d;
+    for(let v=Math.max(0,y-2);v<=Math.min(H-1,y+2);v++)for(let u=Math.max(0,x-2);u<=Math.min(W-1,x+2);u++){const e=off(v*W+u,a);if(e>m)m=e}if(d>.5*m)faint[i]=1}
+  const blank=i=>C[id[i]].paper&&!faint[i],area=pal.map(()=>0);for(let i=0;i<N;i++)area[A[i]]++;
+  const plain=pal.map((c,j)=>pal.reduce((b,d,q)=>dist(c,d)<30&&area[q]>area[b]?q:b,j)); // white and a tint of white are one paper
+  // ink = every shape that is not paper; shapes that touch are one, so a letter keeps its counters
+  const ink=new Int32Array(N).fill(-1),S=[];
+  for(let s=0;s<N;s++){if(ink[s]!==-1||blank(s))continue;const q=S.length;let n=0,e=1,x0=W,x1=0,y0=H,y1=0;st[0]=s;ink[s]=q;const cnt=new Map(),around=new Map(),beside=new Map();
+    while(n<e){const i=st[n++],x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(!faint[i])cnt.set(A[i],(cnt.get(A[i])||0)+1);
+      for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Z=y+b;if(X<0||Z<0||X>=W||Z>=H)continue;const j=Z*W+X;if(blank(j)){around.set(A[j],(around.get(A[j])||0)+1);if(big(C[id[j]]))beside.set(A[j],(beside.get(A[j])||0)+1)}else if(ink[j]===-1){ink[j]=q;st[e++]=j}}}
+    let paper=bg,m=0;for(const[k,v]of around)if(v>m){m=v;paper=k}const local=paper;paper=plain[paper];
+    let far=0,all=0;for(const v of around.values())all+=v;for(const[j,v]of beside)if(dist(pal[j],pal[paper])>45)far+=v;
+    let k=-1,w=0;for(const[j,v]of cnt)if(j!==paper&&v*Math.min(120,dist(pal[j],pal[paper]))>w){w=v*Math.min(120,dist(pal[j],pal[paper]));k=j}
+    let top=0,col=[0,0,0],cn=0;const pa=pal[local];for(let j=0;j<e;j++)top=Math.max(top,off(st[j],pa)); // its own colour: that of its strongest pixels
+    for(let j=0;j<e;j++){const i=st[j];if(off(i,pa)>.75*top){col[0]+=P.Y[i];col[1]+=P.U[i];col[2]+=P.V[i];cn++}}col=col.map(v=>v/cn);
+    if(k<0){let b=1e9;pal.forEach((p,j)=>{const d=dist(p,col);if(j!==paper&&d<b){b=d;k=j}})}
+    const c={q,n,x0,y0,x1:x1+1,y1:y1+1,k,paper,local,col,ok:k>=0,px:null};
+    if(!cnt.size&&(n<5||n<12&&top<70)){c.ok=false;for(let j=0;j<e;j++)ink[st[j]]=-2;S.push(c);continue} // JPG noise, or a dot too faint to stand alone: leave it to the letters around it
+    const cw=c.x1-x0,chh=c.y1-y0,mx=Math.max(cw,chh),mn=Math.min(cw,chh);
+    if(k<0||far>.28*all||dist(col,pa)<45||mx>lim||n>st.length||((cnt.get(k)||0)/(cw*chh)>.93&&mx/mn<2.5&&mx>7))c.ok=false;
+    if(c.ok){c.px=st.slice(0,e);c.strip=strip(c.px,i=>Math.min(1,off(i,pa)/dist(col,pa)),W)}
+    S.push(c)}
+  // strips in line with each other, close together and equally long are a dashed line, not text
+  const D=S.filter(c=>c.strip&&c.strip.fill>.87).sort((a,b)=>a.strip.a-b.strip.a),dash=new Set();
+  D.forEach((c,i)=>{const s=c.strip;for(let j=i+1;j<D.length&&D[j].strip.a-s.a<1.55*s.len+4;j++){const t=D[j].strip,dx=t.a-s.a,dy=t.b-s.b,C=Math.cos(s.th),Z=Math.sin(s.th);
+    if(Math.abs(t.len-s.len)<1.6&&Math.abs(Math.sin(t.th-s.th))<.2&&Math.abs(dy*C-dx*Z)<1.3&&Math.abs(dx*C+dy*Z)<1.55*Math.min(s.len,t.len)+2.5){dash.add(c);dash.add(D[j])}}});
+  for(const c of dash)c.ok=false;
+  for(let i=0;i<N;i++)if(ink[i]===-2)ink[i]=-1;
+  return{S,ink}}
+
+function frame(c,th,W){                        // extent of a shape along (u) and across (v) a reading direction
+  const co=Math.cos(th),si=Math.sin(th);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+  const put=(x,y)=>{const u=x*co+y*si,v=y*co-x*si;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v};
+  if(Math.abs(co*si)<1e-6){put(c.x0,c.y0);put(c.x1,c.y1)}
+  else for(let q=0;q<c.px.length;q++){const i=c.px[q];put(i%W+.5,((i/W)|0)+.5)}
+  return{c,u0,u1,v0,v1,h:v1-v0,w:u1-u0}}
+
+function rows(S,th,W){                         // chain shapes that stand side by side in this direction
+  const f=S.map(c=>frame(c,th,W)),major=f.filter(a=>a.h>=4.5&&a.c.n>=6).sort((a,b)=>a.u0-b.u0),up=new Map(major.map(a=>[a,a]));
+  const root=a=>{while(up.get(a)!==a)a=up.get(a);return a};
+  const cell=64,grid=new Map();major.forEach(a=>{for(let g=Math.floor(a.v0/cell);g<=Math.floor(a.v1/cell);g++){if(!grid.has(g))grid.set(g,[]);grid.get(g).push(a)}});
+  for(const list of grid.values())for(let i=0;i<list.length;i++){const a=list[i];
+    for(let j=i+1;j<list.length;j++){const b=list[j],h=Math.max(a.h,b.h),gap=b.u0-a.u1;if(b.u0-a.u0>400&&gap>h*1.2)break;if(gap>.85*h||gap<-.6*h)continue;
+      const over=Math.min(a.v1,b.v1)-Math.max(a.v0,b.v0);if(over<.45*Math.min(a.h,b.h)||h>2.7*Math.min(a.h,b.h)||a.c.paper!==b.c.paper)continue;
+      up.set(root(b),root(a))}}
+  const G=new Map();for(const a of major){const r=root(a);if(!G.has(r))G.set(r,[]);G.get(r).push(a)}
+  const span=l=>{let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const a of l.m){u0=Math.min(u0,a.u0);u1=Math.max(u1,a.u1);v0=Math.min(v0,a.v0);v1=Math.max(v1,a.v1)}for(const a of l.minor){u0=Math.min(u0,a.u0);u1=Math.max(u1,a.u1)}return Object.assign(l,{u0,u1,v0,v1,h:v1-v0})};
+  let lines=[],single=[];
+  for(const m of G.values()){let k=m;if(m.length>3){const md=m.map(a=>a.h).sort((a,b)=>a-b)[m.length>>1];k=m.filter(a=>a.h<2.8*md);for(const a of m)if(!k.includes(a))single.push(a)} // the end of a curve is not a letter
+    if(k.length)lines.push(span({th,m:k,minor:[]}))}
+  const small=f.filter(a=>!up.has(a)); // dots, dashes, accents
+  lines=lines.filter(l=>{if(l.m.length>1)return true;const a=l.m[0]; // a comma or full stop large enough to pass for a letter
+    if(!lines.some(o=>o!==l&&o.h>2*a.h&&a.v0>o.v0-.2*o.h&&a.v1<o.v1+.35*o.h&&Math.max(o.u0-a.u1,a.u0-o.u1)<.7*o.h&&o.m[0].c.paper===a.c.paper))return true;small.push(a);return false});
+  for(let pass=0;pass<2;pass++)for(const a of small){if(a.used||a.w>1.4*30&&a.w>2*a.h&&a.w>40)continue;let best=null,bd=1e9;
+    for(const l of lines){if(a.v0<l.v0-.45*l.h||a.v1>l.v1+.35*l.h||a.w>1.1*l.h||a.c.paper!==l.m[0].c.paper)continue;
+      const g=Math.max(l.u0-a.u1,a.u0-l.u1,0),flat=a.w>1.5*a.h&&a.v0>l.v0+.2*l.h&&a.v1<l.v1-.1*l.h;if(g<(flat?1.15:.7)*l.h&&g<bd){bd=g;best=l}}
+    if(best){a.used=true;best.minor.push(a);best.u0=Math.min(best.u0,a.u0);best.u1=Math.max(best.u1,a.u1)}}
+  lines.sort((a,b)=>a.u0-b.u0);                // join what only a comma, a dash or an equals sign kept apart
+  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){const a=lines[i],b=lines[j],h=Math.max(a.h,b.h),gap=b.u0-a.u1;if(gap>((a.m.length>2||a.minor.length>1)&&b.m.length>1&&Math.abs(a.v1-b.v1)<.3*h?1.2:.9)*h){if(b.u0-a.u1>200)break;continue}
+    if(gap<-.3*h||h>1.7*Math.min(a.h,b.h)||Math.min(a.v1,b.v1)-Math.max(a.v0,b.v0)<.6*Math.min(a.h,b.h)||a.m[0].c.paper!==b.m[0].c.paper)continue;
+    a.m.push(...b.m);a.minor.push(...b.minor);span(a);lines.splice(j,1);j=i}
+  for(const a of single)lines.push(span({th,m:[a],minor:[]}));
+  return lines}
+
+function tilt(l,W){                             // how far the rows of ink are turned from the assumed direction
+  if(l.m.length<4||l.u1-l.u0<4*l.h)return 0;let n=0;for(const a of l.m)n+=a.c.px.length;const step=Math.max(1,n/6000|0);
+  const sharp=t=>{const co=Math.cos(t),si=Math.sin(t),h=new Map();let s=0;for(const a of l.m)for(let q=0;q<a.c.px.length;q+=step){const i=a.c.px[q],v=Math.round((((i/W)|0)*co-(i%W)*si)*1.5);h.set(v,(h.get(v)||0)+1)}for(const v of h.values())s+=v*v;return s};
+  const s0=sharp(l.th),D=Math.PI/180;let b=0,bs=s0;for(let d=-14;d<=14;d+=.5){const s=sharp(l.th+d*D);if(s>bs){bs=s;b=d}}for(let d=b-.4,c=b;d<=c+.41;d+=.1){const s=sharp(l.th+d*D);if(s>bs){bs=s;b=d}}
+  const axis=Math.abs(Math.sin(2*l.th))<1e-6;return axis&&(Math.abs(b)<1||bs<1.2*s0)?0:b*D}
+
+function slants(S,W){                          // reading directions other than along the axes
+  const up=S.map((_,i)=>i),root=i=>{while(up[i]!==i)i=up[i];return i},cell=48,grid=new Map();
+  S.forEach((c,i)=>{const k=((c.y0/cell)|0)*4096+((c.x0/cell)|0);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)});
+  S.forEach((a,i)=>{const gx=(a.x0/cell)|0,gy=(a.y0/cell)|0,sa=Math.max(a.x1-a.x0,a.y1-a.y0);
+    for(let y=gy-2;y<=gy+2;y++)for(let x=gx-2;x<=gx+2;x++)for(const j of grid.get(y*4096+x)||[]){if(j<=i)continue;const b=S[j],s=Math.min(30,Math.max(sa,b.x1-b.x0,b.y1-b.y0));
+      const dx=Math.max(a.x0-b.x1,b.x0-a.x1,0),dy=Math.max(a.y0-b.y1,b.y0-a.y1,0);if(Math.hypot(dx,dy)<.4*s&&a.paper===b.paper)up[root(j)]=root(i)}});
+  const G=new Map();S.forEach((c,i)=>{const r=root(i);if(!G.has(r))G.set(r,[]);G.get(r).push(c)});
+  const out=[];
+  for(const g of G.values()){if(g.length<3)continue;let n=0,mx=0,my=0,xx=0,yy=0,xy=0;
+    for(const c of g)for(const i of c.px){n++;mx+=i%W;my+=(i/W)|0}mx/=n;my/=n;
+    for(const c of g)for(const i of c.px){const a=i%W-mx,b=((i/W)|0)-my;xx+=a*a;yy+=b*b;xy+=a*b}
+    const m=(xx+yy)/2,r=Math.hypot((xx-yy)/2,xy);if((m+r)/Math.max(1,m-r)<7)continue;
+    let th=Math.atan2(2*xy,xx-yy)/2;const off=Math.abs(th-Math.round(th/(Math.PI/2))*Math.PI/2);if(off<.05)continue;
+    let best=0,bt=th;for(let d=-12;d<=12;d++){const t=th+d*.0087,co=Math.cos(t),si=Math.sin(t),hist=new Map();let s=0; // sharpest row profile
+      for(const c of g)for(const i of c.px){const v=Math.round((((i/W)|0)*co-(i%W)*si)*2);hist.set(v,(hist.get(v)||0)+1)}for(const v of hist.values())s+=v*v;if(s>best){best=s;bt=t}}
+    if(!out.some(t=>Math.abs(t-bt)<.02))out.push(bt)}
+  return out.slice(0,12)}
+
+function coverage(P,pal,l,ink,pad){            // share of ink per pixel around a line, 0..1; w = 0 where something else is drawn
+  const{W,H}=P,on=new Set(l.parts.map(c=>c.q));let x0=W,y0=H,x1=0,y1=0;for(const c of l.parts){x0=Math.min(x0,c.x0);y0=Math.min(y0,c.y0);x1=Math.max(x1,c.x1);y1=Math.max(y1,c.y1)}
+  x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W,x1+pad);y1=Math.min(H,y1+pad);const w=x1-x0,h=y1-y0,c=new Float32Array(w*h),ok=new Uint8Array(w*h).fill(1),a=pal[l.paper],b=l.col,luma=Math.abs(a[0]-b[0])>70;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y+y0)*W+x+x0,q=ink[i],p=[P.Y[i],P.U[i],P.V[i]];
+    c[y*w+x]=luma?Math.max(0,Math.min(1.1,(p[0]-a[0])/(b[0]-a[0]))):seg(p,a,b)[1];
+    if(q>=0&&!on.has(q)||q<0&&dist(p,a)>34&&l.L.A[i]!==l.paper)ok[y*w+x]=0}
+  const o2=ok.slice();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!ok[y*w+x])for(let u=-1;u<2;u++)for(let v=-1;v<2;v++){const X=x+u,Y=y+v;if(X>=0&&Y>=0&&X<w&&Y<h&&!on.has(ink[(Y+y0)*W+X+x0]))o2[Y*w+X]=0}
+  const id=new Int32Array(w*h).fill(-1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=y*w+x;if(!o2[j]){c[j]=0;continue}for(const[u,v]of[[0,0],[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const X=x+u,Y=y+v,q=X>=0&&Y>=0&&X<w&&Y<h?ink[(Y+y0)*W+X+x0]:-1;if(q>=0&&on.has(q)){id[j]=q;break}}}
+  return{x0,y0,w,h,c,ok:o2,id}}
+
+function measure(l){                           // baseline and capital height of a line; which shapes are sub- or superscripts?
+  const m=l.m,med=a=>{a=a.slice().sort((x,y)=>x-y);return a[(a.length-1)>>1]};let base=med(m.map(a=>a.v1));
+  const near=m.filter(a=>Math.abs(a.v1-base)<.12*l.h);base=near.reduce((s,a)=>s+a.v1,0)/near.length;
+  const cap=Math.max(4,base-near.reduce((t,a)=>Math.min(t,a.v0),1e9));
+  const tops=near.map(a=>base-a.v0).sort((a,b)=>a-b),xh=tops[tops.length>>1];l.base=base;l.cap=cap;l.sub=[];
+  if(m.length>1)for(const a of m){const lo=(a.v1-base)/cap,hi=(base-a.v0)/cap;
+    if(a.w<1.1*cap&&(lo>.12&&hi<.58&&hi*cap<.8*xh&&hi>.24&&a.h>.38*cap||lo<-.3&&hi>.85&&a.h>.38*cap&&a.h<.8*cap))l.sub.push(a)}
+  l.sub=l.sub.filter(a=>!((a.h<.52*cap||(base-a.v0)/cap<.34&&a.h<.62*cap)&&a.w<.9*a.h)&&!m.some(b=>b!==a&&Math.min(a.u1,b.u1)-Math.max(a.u0,b.u0)>.25*a.w));
+  if(l.sub.length>m.length*.5)l.sub=[]}
+
+function crop(P,l,cov,th){                     // upright, enlarged picture of the line for the OCR, 34 px capitals
+  const z=34/l.cap,pad=14,off=new Set(l.sub.map(p=>p.c.q)),map=[{a:l.u0,b:l.u1,x:pad}];
+  const w=Math.ceil((l.u1-l.u0)*z+2*pad),h=Math.ceil((l.v1-l.v0)*z+2*pad),out=new Uint8Array(w*h).fill(255),co=Math.cos(th),si=Math.sin(th),c=off.size?{...cov,c:cov.c.map((v,i)=>off.has(cov.id[i])?0:v)}:cov;
+  const px=(x,y)=>x<0||y<0||x>=c.w||y>=c.h?0:c.c[y*c.w+x],cr=(a,b,d,e,t)=>b+.5*t*(d-a+t*(2*a-5*b+4*d-e+t*(3*(b-d)+e-a)));
+  for(const s of map)for(let i=Math.max(0,Math.floor(s.x-4));i<Math.min(w,s.x+(s.b-s.a)*z+4);i++)for(let j=0;j<h;j++){
+    const u=s.a+(i+.5-s.x)/z,v=l.v0+(j+.5-pad)/z,x=u*co-v*si-c.x0-.5,y=u*si+v*co-c.y0-.5,X0=Math.floor(x),Y0=Math.floor(y),fx=x-X0,fy=y-Y0,r=[];
+    for(let q=-1;q<3;q++)r.push(cr(px(X0-1,Y0+q),px(X0,Y0+q),px(X0+1,Y0+q),px(X0+2,Y0+q),fx));
+    out[j*w+i]=Math.min(out[j*w+i],255*(1-Math.max(0,Math.min(1,cr(r[0],r[1],r[2],r[3],fy)))))}
+  return{w,h,z,pad,map,data:out}}
+
+function findText(img,opt,progress){
+  const st=prepare(img,opt),{P,L,pal,bg}=st,{S,ink}=parts(P,L,pal,bg),good=S.filter(c=>c.ok);progress&&progress(.6);
+  const dirs=[0,-Math.PI/2,...slants(good,P.W)],used=new Set(),lines=[];
+  const score=l=>{const n=l.m.length;return 1/(1+60*Math.abs(l.off||0))*(l.u1-l.u0)/Math.max(4,l.h)*(Math.abs(Math.sin(2*l.th))>1e-6?(n>2?.85:.1):1)*(l.th===0?1.15:n<2?.3:1)+.2*n};
+  for(let round=0,left=good;round<4&&left.length;round++){ // the longest lines claim their shapes, the rest is chained again
+    const all=dirs.flatMap(th=>rows(left,th,P.W));
+    for(const l of all.slice()){l.off=tilt(l,P.W);if(l.off&&!dirs.some(t=>Math.abs(t-l.th-l.off)<.003)&&dirs.length<30){dirs.push(l.th+l.off);for(const k of rows(left,l.th+l.off,P.W)){k.off=tilt(k,P.W);all.push(k)}}}
+    all.sort((a,b)=>score(b)-score(a));
+    for(const l of all){if(l.m.some(a=>used.has(a.c.q))||l.m.every(a=>a.w<(l.th?.4:.2)*a.h))continue;l.minor=l.minor.filter(a=>!used.has(a.c.q));for(const a of[...l.m,...l.minor])used.add(a.c.q);
+      l.parts=[...l.m,...l.minor].map(a=>a.c);l.L=L;const most=f=>{const n={};for(const c of l.parts)n[c[f]]=(n[c[f]]||0)+c.n;return+Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};l.k=most('k');l.paper=most('local');l.sheet=most('paper');
+      {let n=0;const c=[0,0,0];for(const p of l.parts)if(p.n>5||l.parts.length<2){n+=p.n;for(let i=0;i<3;i++)c[i]+=p.n*p.col[i]}l.col=pal[l.k];if(n){const m=c.map(v=>v/n),[d,t]=seg(m,pal[l.paper],pal[l.k]);if(d>30||t<.6)l.col=m}} // the palette colour, unless the letters are clearly of another
+
+      if(l.h>=5&&lines.length<400&&(l.th===0||l.m.length>1))lines.push(l)}
+    left=left.filter(c=>!used.has(c.q))}
+  const out=lines.map((l,i)=>{measure(l);l.cov=coverage(P,pal,l,ink,Math.ceil(l.cap*.5)+3);l.i=i;
+    const turn=t=>{const co=Math.cos(t),si=Math.sin(t),fr=c=>frame(c,t,P.W),r={...l,th:t,m:l.m.map(a=>fr(a.c)),minor:l.minor.map(a=>fr(a.c))};let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+      for(const a of[...r.m,...r.minor]){u0=Math.min(u0,a.u0);u1=Math.max(u1,a.u1)}for(const a of r.m){v0=Math.min(v0,a.v0);v1=Math.max(v1,a.v1)}Object.assign(r,{u0,u1,v0,v1,h:v1-v0});measure(r);return r};
+    const alt=[l];if(l.th||l.m.length>3)alt.push(turn(l.th+Math.PI));
+    l.views=alt.map(v=>({l:v,...crop(P,v,l.cov,v.th)}));
+    return{i,views:l.views.map(v=>({th:v.l.th,w:v.w,h:v.h,data:v.data})),n:l.m.length}});
+  return{st,ink,S,lines,out}}
+
+// ---- fonts: outlines in em units, flattened once per letter
+function face(font,meta){                      // font: opentype.js object
+  const em=font.unitsPerEm,G=new Map();
+  const glyph=ch=>{let g=G.get(ch);if(g!==undefined)return g;const o=font.charToGlyph(ch);
+    if(!o||o.index===0&&ch!==' '){G.set(ch,null);return null}
+    const cmd=o.getPath(0,0,1).commands,s=[];let x=0,y=0,X=0,Y=0,b=[1e9,-1e9,1e9,-1e9];const ln=(a,c)=>{s.push(x,y,a,c);x=a;y=c;b[0]=Math.min(b[0],a);b[1]=Math.max(b[1],a);b[2]=Math.min(b[2],c);b[3]=Math.max(b[3],c)};
+    for(const c of cmd){if(c.type==='M'){x=X=c.x;y=Y=c.y}else if(c.type==='L')ln(c.x,c.y);else if(c.type==='Z')ln(X,Y);
+      else{const x0=x,y0=y,n=c.type==='C'?8:5;for(let i=1;i<=n;i++){const t=i/n,q=1-t;if(c.type==='C')ln(q*q*q*x0+3*q*q*t*c.x1+3*q*t*t*c.x2+t*t*t*c.x,q*q*q*y0+3*q*q*t*c.y1+3*q*t*t*c.y2+t*t*t*c.y);else ln(q*q*x0+2*q*t*c.x1+t*t*c.x,q*q*y0+2*q*t*c.y1+t*t*c.y)}}}
+    g={s:new Float32Array(s),adv:o.advanceWidth/em,b,cmd,o};G.set(ch,g);return g};
+  return{...meta,glyph,kern(a,b){const p=glyph(a),q=glyph(b);if(!p||!q)return 0;let k=0;try{k=font.getKerningValue(p.o,q.o)/em}catch(e){}return isFinite(k)?k:0}}}
+
+function setWord(f,t){                         // pen positions and ink box of a word, in em
+  const ch=[...t],g=[];let x=0,b=[1e9,-1e9,1e9,-1e9];
+  for(let i=0;i<ch.length;i++){const q=f.glyph(ch[i]);if(!q)return null;if(i)x+=f.kern(ch[i-1],ch[i]);g.push({g:q,x,c:ch[i]});
+    if(q.b[1]>=q.b[0]){b[0]=Math.min(b[0],x+q.b[0]);b[1]=Math.max(b[1],x+q.b[1]);b[2]=Math.min(b[2],q.b[2]);b[3]=Math.max(b[3],q.b[3])}x+=q.adv}
+  return b[1]<b[0]?null:{g,adv:x,b,n:ch.length}}
+
+let ACC=new Float32Array(1<<16);
+function raster(w,h,word,u,v,s,tr,co,si,out,off){  // exact area coverage of a word on the pixel grid
+  const W=w+2;if(ACC.length<W*h)ACC=new Float32Array(W*h*2);const A=ACC;A.fill(0,0,W*h);
+  for(let q=0;q<word.g.length;q++){const G=word.g[q],S=G.g.s,ou=u+G.x*s+q*tr+(off?off[q]:0);
+    for(let i=0;i<S.length;i+=4){const ua=ou+S[i]*s,va=v+S[i+1]*s,ub=ou+S[i+2]*s,vb=v+S[i+3]*s;
+      let x0=ua*co-va*si,y0=ua*si+va*co,x1=ub*co-vb*si,y1=ub*si+vb*co,d=1;if(y0===y1)continue;if(y0>y1){let t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;d=-1}
+      if(y1<=0||y0>=h)continue;const m=(x1-x0)/(y1-y0);if(y0<0){x0-=y0*m;y0=0}if(y1>h)y1=h;let x=x0;
+      for(let y=y0|0;y<y1;y++){const dy=Math.min(y+1,y1)-Math.max(y,y0),xn=x+m*dy,e=dy*d,r=y*W;let a=x<xn?x:xn,b=x<xn?xn:x;x=xn;a=a<0?0:a>w?w:a;b=b<0?0:b>w?w:b;
+        const f=a|0,c=Math.ceil(b);if(c<=f+1){const z=.5*(a+b)-f;A[r+f]+=e*(1-z);A[r+f+1]+=e*z}
+        else{const k=1/(b-a),g=a-f,a0=.5*k*(1-g)*(1-g),am=.5*k*(b-c+1)*(b-c+1);A[r+f]+=e*a0;
+          if(c===f+2)A[r+f+1]+=e*(1-a0-am);else{const a1=k*(1.5-g);A[r+f+1]+=e*(a1-a0);for(let j=f+2;j<c-1;j++)A[r+j]+=e*k;A[r+c-1]+=e*(1-(a1+(c-f-3)*k)-am)}A[r+c]+=e*am}}}}
+  for(let y=0;y<h;y++){let t=0;for(let x=0;x<w;x++){t+=A[y*W+x];const c=t<0?-t:t;out[y*w+x]=c>1?1:c}}
+  return out}
+
+function soften(a,w,h){const t=new Float32Array(w*h),o=new Float32Array(w*h); // 1-2-1 blur, which JPG noise hardly survives
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;t[i]=(a[x?i-1:i]+2*a[i]+a[x<w-1?i+1:i])/4}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;o[i]=(t[y?i-w:i]+2*t[i]+t[y<h-1?i+w:i])/4}return o}
+
+function windowOf(l,u0,u1,v0,v1,m,all){        // the pixels a word is compared on
+  const co=Math.cos(l.th),si=Math.sin(l.th),c=l.cov,off=new Set(l.sub.map(p=>p.c.q));let X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;
+  for(const u of[u0-m,u1+m])for(const v of[v0-m,v1+m]){const x=u*co-v*si,y=u*si+v*co;X0=Math.min(X0,x);X1=Math.max(X1,x);Y0=Math.min(Y0,y);Y1=Math.max(Y1,y)}
+  X0=Math.max(c.x0,Math.floor(X0));Y0=Math.max(c.y0,Math.floor(Y0));X1=Math.min(c.x0+c.w,Math.ceil(X1));Y1=Math.min(c.y0+c.h,Math.ceil(Y1));
+  const w=Math.max(1,X1-X0),h=Math.max(1,Y1-Y0),a=new Float32Array(w*h),k=new Float32Array(w*h),ax=Math.abs(co*si)<1e-6;let e=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y+Y0-c.y0)*c.w+x+X0-c.x0,u=(x+X0+.5)*co+(y+Y0+.5)*si;a[y*w+x]=c.c[j];k[y*w+x]=c.ok[j]&&u>u0-m&&u<u1+m&&(all||!off.has(c.id[j]))?1:0;if(!all&&off.has(c.id[j]))a[y*w+x]=0}
+  const s=soften(a,w,h);for(let i=0;i<w*h;i++)e+=k[i]*s[i]*s[i];
+  return{X0,Y0,w,h,raw:a,c:s,k,e:Math.max(e,1e-6),co,si,buf:new Float32Array(w*h)}}
+function shrink(d,z){                           // the same word at 1/z of the size, for a quick comparison
+  const g=d.win,w=Math.floor(g.w/z),h=Math.floor(g.h/z);if(z<2||w<4||h<4)return d;const a=new Float32Array(w*h),k=new Float32Array(w*h).fill(1);let e=0;
+  for(let y=0;y<h*z;y++)for(let x=0;x<w*z;x++){const i=(y/z|0)*w+(x/z|0),j=y*g.w+x;a[i]+=g.raw[j]/(z*z);if(!g.k[j])k[i]=0}
+  const c=soften(a,w,h);for(let i=0;i<w*h;i++)e+=k[i]*c[i]*c[i];
+  return{z,t:d.t,u0:d.u0/z,u1:d.u1/z,v0:d.v0/z,v1:d.v1/z,win:{X0:g.X0/z,Y0:g.Y0/z,w,h,c,k,e:Math.max(e,1e-6),co:g.co,si:g.si,buf:new Float32Array(w*h)}}}
+
+function render(win,word,q){return soften(raster(win.w,win.h,word,q.u-win.X0*win.co-win.Y0*win.si,q.v+win.X0*win.si-win.Y0*win.co,q.s,q.t,win.co,win.si,win.buf,q.off),win.w,win.h)}
+function misfit(win,r){                        // squared error after the best overall ink strength, as a share of the ink
+  let cr=0,rr=0;for(let i=0;i<r.length;i++){cr+=win.k[i]*win.c[i]*r[i];rr+=win.k[i]*r[i]*r[i]}const g=rr?Math.max(.45,Math.min(1.5,cr/rr)):1;
+  let e=0;for(let i=0;i<r.length;i++){const d=win.c[i]-g*r[i];e+=win.k[i]*d*d}return{e,g}}
+
+const heavy=g=>.5*Math.max(0,.97-g,g-1.25);           // letters drawn in the right weight need .95 to 1.2 times the ink; bold for regular needs .7 to .85
+
+function solve(M,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;[M[i],M[p]]=[M[p],M[i]];[b[i],b[p]]=[b[p],b[i]];const d=M[i][i]||1e-9;
+    for(let j=i+1;j<n;j++){const f=M[j][i]/d;for(let k=i;k<n;k++)M[j][k]-=f*M[i][k];b[j]-=f*b[i]}}
+  for(let i=n-1;i>=0;i--){for(let j=i+1;j<n;j++)b[i]-=M[i][j]*b[j];b[i]/=M[i][i]||1e-9}return b}
+
+// Move the words of one line until they cover the image's letters. Shared: baseline v, size s, letter spacing t. Own: u.
+function settle(ws,q,its,free){
+  let cur=ws.map((w,i)=>{const r=render(w.win,w.set,{u:q.u[i],v:q.v,s:q.s,t:q.t});return{r,...misfit(w.win,r)}}),E=cur.reduce((a,c)=>a+c.e,0),lam=.02;
+  const shared=(free||'vst').split(''),n=shared.length,step={v:.2,s:Math.max(.12,q.s*.012),t:.06};
+  for(let it=0;it<its;it++){
+    const N=n+ws.length,M=Array.from({length:N},()=>new Float64Array(N)),b=new Float64Array(N);
+    ws.forEach((w,i)=>{const o={u:q.u[i],v:q.v,s:q.s,t:q.t},c=cur[i],D=shared.map(k=>render(w.win,w.set,{...o,[k]:o[k]+step[k]}));D.push(render(w.win,w.set,{...o,u:o.u+.2}));
+      const ix=[...shared.keys(),n+i],h=[...shared.map(k=>step[k]),.2],k=w.win.k,C=w.win.c;
+      for(let p=0;p<C.length;p++){if(!k[p])continue;const r=C[p]-c.g*c.r[p],d=D.map((x,j)=>c.g*(x[p]-c.r[p])/h[j]);
+        for(let a=0;a<d.length;a++){if(!d[a])continue;b[ix[a]]+=d[a]*r;for(let z=0;z<d.length;z++)M[ix[a]][ix[z]]+=d[a]*d[z]}}});
+    let done=false;
+    for(let tr=0;tr<3;tr++){const Q=M.map((r,i)=>{const x=Array.from(r);x[i]=x[i]*(1+lam)+1e-6;return x});const d=solve(Q,Array.from(b)),cl=(x,m)=>Math.max(-m,Math.min(m,x)),nq={...q,u:q.u.slice()};
+      shared.forEach((k,j)=>nq[k]+=cl(d[j],k==='s'?q.s*.08:k==='v'?1.5:.4));if(shared.includes('t'))nq.t=cl(nq.t,q.s*.06);ws.forEach((_,i)=>nq.u[i]+=cl(d[n+i],2));
+      const nc=ws.map((w,i)=>{const r=render(w.win,w.set,{u:nq.u[i],v:nq.v,s:nq.s,t:nq.t});return{r,...misfit(w.win,r)}}),e=nc.reduce((a,c)=>a+c.e,0);
+      if(e<E){done=E-e<E*.004;q=nq;cur=nc;E=e;lam=Math.max(.002,lam/3);break}lam*=8;if(tr===2)done=true}
+    if(done)break}
+  return{q,E,cur}}
+
+function slide(win,set,q,its,o0){                  // let every letter move a little to where the image has it, for fonts with slightly different widths
+  const n=set.g.length,off=o0?o0.slice():new Array(n).fill(0),o1=off.slice(),lim=.045*q.s;let r=render(win,set,{...q,off}),m=misfit(win,r),best={off:off.slice(),r,...m};if(n<2)return best;
+  for(let it=0;it<its;it++){const d=render(win,set,{...q,u:q.u+.2,off}),a=new Float64Array(n),b=new Float64Array(n);
+    for(let y=0,p=0;y<win.h;y++)for(let x=0;x<win.w;x++,p++){if(!win.k[p])continue;const e=m.g*(d[p]-r[p])/.2;if(!e)continue;const u=(x+win.X0+.5)*win.co+(y+win.Y0+.5)*win.si;let j=0;while(j<n-1&&u>q.u+off[j+1]+(set.g[j+1].x+Math.max(0,set.g[j+1].g.b[0])/2)*q.s+(j+1)*q.t)j++;a[j]+=e*(win.c[p]-m.g*r[p]);b[j]+=e*e}
+    for(let j=0;j<n;j++)if(b[j]>1e-6)off[j]=o1[j]+Math.max(-lim,Math.min(lim,off[j]-o1[j]+Math.max(-1,Math.min(1,a[j]/b[j]))));
+    r=render(win,set,{...q,off});m=misfit(win,r);if(m.e<best.e)best={off:off.slice(),r,...m}}
+  best.move=Math.sqrt(best.off.reduce((a,o)=>a+o*o,0)/n)/q.s;return best}
+
+function start(l,words,f){                     // first guess from the outer edges of the ink; words of another width are left out (on)
+  const set=words.map(w=>setWord(f,w.t));if(set.some(s=>!s))return null;
+  const sc=words.map((w,i)=>({i,s:(w.u1-w.u0)/(set[i].b[1]-set[i].b[0]),n:w.u1-w.u0})).sort((a,b)=>a.s-b.s);let half=sc.reduce((a,c)=>a+c.n,0)/2,mid=sc[0].s;for(const c of sc){half-=c.n;if(half<=0){mid=c.s;break}}
+  const near=m=>sc.filter(c=>Math.abs(c.s/mid-1)<m&&(words.length<3||set[c.i].b[1]-set[c.i].b[0]>.35)),ink=a=>a.reduce((n,c)=>n+c.n,0);let on=words.length>2?near(.06):[];if(ink(on)<.6*ink(sc))on=near(.12);on=on.map(c=>c.i).sort((a,b)=>a-b);if(!on.length)on=[sc.find(c=>c.s===mid).i];
+  let a=0,b=0;for(const i of on){const w=words[i],p=set[i].b[1]-set[i].b[0];a+=(w.u1-w.u0)*p;b+=p*p}
+  let s=a/b,top=1e9,bot=-1e9,o0=1e9,o1=-1e9;for(const i of on){const w=words[i];top=Math.min(top,set[i].b[2]);bot=Math.max(bot,set[i].b[3]);o0=Math.min(o0,w.v0);o1=Math.max(o1,w.v1)}
+  const sh=(o1-o0)/(bot-top);if(words.length===1&&words[0].t.length<3)s=(s+sh)/2;
+  const r=s/sh;if(r>1.45||r<.65)return null;
+  return{set,on,q:{s,t:0,v:l.m.length>3?l.base-.3:(o0+o1)/2-s*(top+bot)/2,u:words.map((w,i)=>(w.u0+w.u1)/2-s*(set[i].b[0]+set[i].b[1])/2)}}}
+
+function refit(ws,q,on,its,free){               // the words in "on" decide size and height, the others only slide along
+  const r=settle(on.map(i=>ws[i]),{...q,u:on.map(i=>q.u[i])},its,free),u=q.u.slice(),cur=[];on.forEach((i,k)=>{u[i]=r.q.u[k];cur[i]=r.cur[k]});
+  ws.forEach((w,i)=>{if(!cur[i]){const k=settle([w],{...r.q,u:[u[i]]},3,'');u[i]=k.q.u[0];cur[i]=k.cur[0]}});return{q:{...r.q,u},cur}}
+
+function columns(l,over=.45){                  // shapes above each other belong to one character (i, =, %)
+  const c=[];for(const p of[...l.m,...l.minor].filter(p=>!l.sub.includes(p)).sort((a,b)=>a.u0-b.u0)){const q=c[c.length-1];if(q&&Math.min(q.u1,p.u1)-Math.max(q.u0,p.u0)>over*Math.min(p.w,q.u1-q.u0)){q.m.push(p);q.u1=Math.max(q.u1,p.u1);q.v0=Math.min(q.v0,p.v0);q.v1=Math.max(q.v1,p.v1)}else c.push({m:[p],u0:p.u0,u1:p.u1,v0:p.v0,v1:p.v1})}
+  return c}
+
+const DIGITS=[...'0123456789.,-–+%'];
+function spell(l,f,sizes,chars=ALPHA){         // read a short label by trying every character in a known font and size
+  const cs=columns(l);if(!cs.length||cs.length>7)return null;let best=null;
+  for(const s of sizes){let E=0,G=0,C=0,vague=false;const t=[];for(const c of cs){const win=windowOf(l,c.u0,c.u1,Math.min(c.v0,l.base-l.cap),Math.max(c.v1,l.base),1.2);let b=null;
+      for(const ch of chars){const set=setWord(f,ch);if(!set)continue;const w=(set.b[1]-set.b[0])*s;if(Math.abs(w-(c.u1-c.u0))>1.6+.12*l.cap||Math.abs((set.b[3]-set.b[2])*s-(c.v1-c.v0))>1.8+.12*l.cap)continue;
+        const k=settle([{win,set}],{u:[(c.u0+c.u1)/2-s*(set.b[0]+set.b[1])/2],v:l.base,s,t:0},2,'v'),e=k.E/win.e+Math.abs(k.q.v-l.base)*.03+(/\d/.test(ch)?0:.012);if(!b||e<b.e)b={e,ch,g:heavy(k.cur[0].g),two:b?b.e:9};else if(e<b.two)b.two=e}
+      if(!b){E=1e9;break}if(b.two<1.25*b.e+.004)vague=true;E+=b.e*win.e;G+=b.g*win.e;C+=win.e;t.push(b.ch)}
+    if(E/C<(best?best.E:.14))best={E:E/C,g:G/C,t,cs,vague}}
+  if(!best)return null;const ws=[];best.cs.forEach((c,i)=>{const q=ws[ws.length-1];if(q&&c.u0-q.u1<(/[.,]/.test(best.t[i]+q.t.slice(-1))?.7:.36)*l.cap){q.t+=best.t[i];q.m.push(...c.m);q.u1=c.u1;q.v0=Math.min(q.v0,c.v0);q.v1=Math.max(q.v1,c.v1)}else ws.push({t:best.t[i],conf:60,m:c.m.slice(),u0:c.u0,u1:c.u1,v0:c.v0,v1:c.v1})});
+  return{E:best.E,g:best.g,ws,vague:best.vague}}
+const VAGUE=/^[OoIil|xXLTVvUuCcJnu.,:;'"°·*<>^_()\[\]\/\\=+–-]$/; // a lone one of these is as likely a drawn shape
+
+function wordsOf(v,ocr){                       // words from the OCR -> shapes in the image
+  const l=v.l,back=x=>{let b=v.map[0],d=1e9;for(const s of v.map){const e=Math.max(s.x-x,x-(s.x+(s.b-s.a)*v.z),0);if(e<d){d=e;b=s}}return b.a+(x-b.x)/v.z};
+  const dash=w=>{const t=[...w.t],at=t.flatMap((c,i)=>/[-–—]/.test(c)?[i]:[]);if(!at.length)return;
+    let d=w.m.filter(p=>{const y=(l.base-(p.v0+p.v1)/2)/l.cap;return p.v1-p.v0<.2*l.cap+1&&p.u1-p.u0>1.3*(p.v1-p.v0)&&y>.15&&y<.65}).sort((a,b)=>a.u0-b.u0);
+    if(d.length!==at.length){const c=[.45,.25,.1].map(o=>columns({m:w.m,minor:[],sub:[]},o)).find(c=>c.length===t.length);if(!c)return;d=at.map(i=>c[i])}
+    w.dashed=1;at.forEach((i,j)=>{const r=(d[j].u1-d[j].u0-.5)/l.cap;t[i]=r>1.15?'—':r>(/\d/.test(t[i-1])&&/\d/.test(t[i+1])?.42:.55)?'–':'-'});w.t=t.join('')}; // by its length
+  const box=w=>{if(!w.m.length)return false;dash(w);w.u0=Math.min(...w.m.map(p=>p.u0));w.u1=Math.max(...w.m.map(p=>p.u1));w.v0=Math.min(...w.m.map(p=>p.v0));w.v1=Math.max(...w.m.map(p=>p.v1));return true};
+  const ch=ocr.flatMap((w,i)=>{const a=back(w.x0)-.4*l.cap,b=back(w.x1)+.4*l.cap;return[...w.text.replace(/\s+/g,'')].map(c=>({c,i,a,b,conf:w.confidence}))});
+  for(const over of[.45,.25,.1]){const cs=columns(l,over);if(cs.length!==ch.length||cs.some((c,i)=>(c.u0+c.u1)/2<ch[i].a||(c.u0+c.u1)/2>ch[i].b))continue; // as many shapes as characters: pair them, and take the spaces from the image
+    const ws=[],gs=cs.slice(1).map((c,i)=>c.u0-cs[i].u1).sort((a,b)=>a-b),wide=Math.max(.45*l.cap-.5,2.5*(gs[gs.length>>2]||0));cs.forEach((c,i)=>{const w=ws[ws.length-1],gap=i?c.u0-cs[i-1].u1:9e9,pair=i?ch[i-1].c+ch[i].c:'',tight=i&&(/[.,:;'’)%\]]/.test(ch[i].c)||/[.,:;('‘\[]/.test(ch[i-1].c)),thr=!i?0:ch[i].i!==ch[i-1].i?(ch[i].c==='('?.1:.2)*l.cap:/[±×=+<>≤≥]/.test(pair)?.3*l.cap:tight?Math.max(.8*l.cap,wide):/1/.test(pair)?wide+.13*l.cap:wide;
+      const t=ch[i].c;
+      if(i&&gap<thr){w.t+=t;w.m.push(...c.m);w.conf+=ch[i].conf;w.n++}else ws.push({t,m:c.m.slice(),conf:ch[i].conf,n:1})});
+    for(const w of ws)w.conf/=w.n;return ws.filter(box)}
+  const ws=ocr.map(w=>({t:w.text.replace(/\s+/g,''),conf:w.confidence,a:back(w.x0),b:back(w.x1),m:[]})).filter(w=>w.t);
+  for(const p of[...l.m,...l.minor]){if(l.sub.includes(p))continue;const c=(p.u0+p.u1)/2;let best=null,d=1e9;for(const w of ws){const e=Math.max(w.a-c,c-w.b,0);if(e<d){d=e;best=w}}if(best&&d<.45*l.cap)best.m.push(p)}
+  for(let i=ws.length-1;i>=0;i--){const w=ws[i],cs=columns({m:w.m,minor:[],sub:[]}),ch=[...w.t];if(cs.length!==ch.length||ch.length<2)continue; // "x10" -> "x 10" where the image has a space
+    const g=cs.slice(1).map((c,j)=>c.u0-cs[j].u1),mid=g.slice().sort((a,b)=>a-b)[g.length>>1];let at=0;const cut=[];g.forEach((d,j)=>{if(d>.36*l.cap&&(g.length<3?/[x×=+<>±]/.test(ch[j]+ch[j+1]):d>1.8*mid))cut.push(j+1)});if(!cut.length)continue;
+    const out=[];for(const c of[...cut,ch.length]){out.push({...w,t:ch.slice(at,c).join(''),m:cs.slice(at,c).flatMap(q=>q.m)});at=c}ws.splice(i,1,...out)}
+  for(let i=ws.length-1;i>=0;i--){const w=ws[i],p=w.t.indexOf('(');if(p<1||!/[\p{L}\p{N}]/u.test(w.t[p-1]))continue; // "2,4(1,6" -> "2,4 (1,6" where the image has a space
+    const cs=columns({m:w.m,minor:[],sub:[]}),wd=t=>[...t].reduce((a,c)=>a+(/[il1.,:;'|!()\[\]tfrjI]/.test(c)?.55:/[mwMW%@]/.test(c)?1.5:1),0),a=cs.length&&cs[0].u0,at=cs.length&&a+(cs[cs.length-1].u1-a)*wd(w.t.slice(0,p))/wd(w.t);let k=0,g=1.3*l.cap;
+    for(let j=1;j<cs.length;j++){const d=cs[j].u0-cs[j-1].u1,e=Math.abs((cs[j].u0+cs[j-1].u1)/2-at);if(d>.27*l.cap&&e<g){g=e;k=j}}
+    if(k)ws.splice(i,1,{...w,t:w.t.slice(0,p),m:cs.slice(0,k).flatMap(c=>c.m)},{...w,t:w.t.slice(p),m:cs.slice(k).flatMap(c=>c.m)})}
+  return ws.filter(box).sort((a,b)=>a.u0-b.u0)}
+
+function wordsFrom(l,text,old){                // words typed by the user: same places if the count matches, else spread over the line
+  const t=text.trim().split(/\s+/).filter(Boolean);if(!t.length)return[];
+  if(old&&old.length===t.length)return old.map((w,i)=>({...w,t:t[i],conf:100}));
+  const all=[...l.m,...l.minor].filter(p=>!l.sub.includes(p)),u0=Math.min(...all.map(p=>p.u0)),u1=Math.max(...all.map(p=>p.u1)),n=t.join(' ').length;let at=0;
+  return t.map(x=>{const a=u0+(u1-u0)*at/n,b=a+(u1-u0)*x.length/n;at+=x.length+1;let m=all.filter(p=>(p.u0+p.u1)/2>=a-1&&(p.u0+p.u1)/2<=b+1);
+    return{t:x,conf:100,m,u0:m.length?Math.min(...m.map(p=>p.u0)):a,u1:m.length?Math.max(...m.map(p=>p.u1)):b,v0:m.length?Math.min(...m.map(p=>p.v0)):l.v0,v1:m.length?Math.max(...m.map(p=>p.v1)):l.v1}})}
+
+const ALPHA=[...'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.,:;-–+=/()[]%°µ×±·<>²³\'"!?&*#@éëïöüàèçñ'],SMALL=[...'°0123456789+-–−=aeioxnmvrstpdkcVAIEBCPTSR*'];
+const NUM=[...'0123456789.,()-–%+/'],LETTERS=ALPHA.filter(c=>/[\p{L}.,:;]/u.test(c)),kin=t=>/\d/.test(t)&&/^[\d.,()%±+<>=–\/#-]+$/.test(t)?NUM:/^([(]\p{L}+|[(]?[\p{L}–-]{3,})[).,:;]?$/u.test(t)?LETTERS:ALPHA; // a number rarely holds a letter, nor a word a digit
+const SWAP=[['m','rn'],['rn','m'],['d','cl'],['cl','d'],['w','vv'],['vv','w'],['h','li'],['fi','h'],['II','ll'],['0','()'],['·','.'],['.','·'],['-','–'],['x','×'],['X','×']];
+
+const same=t=>t.replace(/[I|1]/g,'l').replace(/O/g,'0').replace(/·/g,'.');
+const tidy=t=>t.replace(/(?<=[a-z])[I|]|[I|](?=[a-z]{2})(?<=[a-z].*)/g,'l').replace(/(?<=\d)[lI|]|[lI|](?=\d)/g,'1'); // l, I and 1 look alike: go by the neighbours
+function letters(win,set,q,r,g){                // misfit and ink of every letter of a word
+  const n=set.g.length,er=new Float64Array(n),tot=new Float64Array(n);
+  for(let y=0,p=0;y<win.h;y++)for(let x=0;x<win.w;x++,p++){if(!win.k[p])continue;const u=(x+win.X0+.5)*win.co+(y+win.Y0+.5)*win.si;let j=0;while(j<n-1&&u>q.u+(q.off?q.off[j+1]:0)+(set.g[j+1].x+Math.min(0,set.g[j+1].g.b[0]))*q.s+(j+1)*q.t)j++;er[j]+=(win.c[p]-g*r[p])**2;tot[j]+=win.c[p]**2}
+  return{er,tot}}
+const other=(f,set,j,c)=>{const o=set.g[j],G=f.glyph(c);if(!G||G.b[1]<G.b[0])return null;const g=set.g.slice();g[j]={g:G,x:o.x+(o.g.b[0]+o.g.b[1]-G.b[0]-G.b[1])/2,c};return{...set,g}}; // one letter exchanged, the others stay put
+function check(w,f,set,q,sure){                 // a letter that fits badly in a word that fits well: is another one clearly better?
+  const win=w.win;let r=render(win,set,q),m=misfit(win,r),{er,tot}=letters(win,set,q,r,m.g),t=[...w.t];const ratio=[...er].map((e,j)=>e/Math.max(tot[j],1e-6)),mid=ratio.slice().sort((a,b)=>a-b)[ratio.length>>1];
+  for(let j=0;j<t.length;j++){if(ratio[j]<Math.max(.1,2.5*mid)||tot[j]<.15)continue;let b=null;for(const c of kin(w.t)){if(same(c)===same(t[j]))continue;const o=other(f,set,j,c);if(!o)continue;const e=misfit(win,render(win,o,q)).e;if(!b||e<b.e)b={e,c}}
+    if(b&&m.e-b.e>(sure?.2:.12)*tot[j]&&m.e-b.e>.4*er[j])t[j]=b.c}
+  return t.join('')}
+
+function repair(w,f,q,i,l){                      // where one letter does not match, try the others
+  const win=w.win,one=(t,u,its)=>{const set=setWord(f,t);if(!set)return null;const r=settle([{win,set}],{...q,u:[u]},its,'');return{t,set,e:r.E,E:r.E+stick(w,set,q,r.q.u[0],l)*win.e,u:r.q.u[0],r:r.cur[0].r,g:r.cur[0].g}};
+  let cur=one(w.t,q.u[i],2);if(!cur)return null;
+  for(let round=0;round<3;round++){if(cur.E/win.e<.035)break;
+    const n=cur.set.g.length,er=new Float64Array(n),tot=new Float64Array(n);
+    for(let y=0,p=0;y<win.h;y++)for(let x=0;x<win.w;x++,p++){if(!win.k[p])continue;const u=(x+win.X0+.5)*win.co+(y+win.Y0+.5)*win.si;let j=0;while(j<n-1&&u>cur.u+cur.set.g[j+1].x*q.s+(j+1)*q.t)j++;er[j]+=(win.c[p]-cur.g*cur.r[p])**2;tot[j]+=win.c[p]**2}
+    let best=null;const ch=[...cur.t],try1=t=>{const r=one(t,cur.u,2);if(r&&(!best||r.E<best.E))best=r};
+    const bad=[...er.keys()].filter(j=>er[j]>.16*Math.max(tot[j],.4*win.e/n)).sort((a,b)=>er[b]-er[a]).slice(0,2);
+    for(const j of bad){for(const c of ALPHA)if(c!==ch[j]&&f.glyph(c))try1([...ch.slice(0,j),c,...ch.slice(j+1)].join(''));if(n>1)try1([...ch.slice(0,j),...ch.slice(j+1)].join(''))}
+    if(bad.length||stick(w,cur.set,q,cur.u,l)>.02){if(n>1){try1(ch.slice(1).join(''));try1(ch.slice(0,-1).join(''))}for(const c of ALPHA)if(f.glyph(c)){try1(c+cur.t);try1(cur.t+c)}}
+    if(bad.length)for(const[a,b]of SWAP)for(let p=cur.t.indexOf(a);p>=0;p=cur.t.indexOf(a,p+1))try1(cur.t.slice(0,p)+b+cur.t.slice(p+a.length));
+    if(!best||best.E>.7*cur.E)break;cur=best}
+  return cur}
+
+function seat(w,set,q,e){                      // keep moved letters only where that clearly helps
+  w.off=null;if(e<.05*w.win.e)return e/w.win.e;let k=slide(w.win,set,{...q,u:w.u},4);const n=set.g.length;
+  if(k.e>.1*w.win.e&&n>1){                      // a font that is only similar: put every letter where the image has it, or else spread them over the width of the word
+    const c=[.45,.25,.1].map(o=>columns({m:w.m,minor:[],sub:[]},o)).find(c=>c.length===n),extra=w.u1-w.u0-(set.b[1]-set.b[0])*q.s-(n-1)*q.t,du=w.u0-w.u-set.b[0]*q.s;
+    if(Math.abs(extra)<.25*(w.u1-w.u0)){const o=slide(w.win,set,{...q,u:w.u},4,set.g.map((g,j)=>c?(c[j].u0+c[j].u1)/2-w.u-(g.x+(g.g.b[0]+g.g.b[1])/2)*q.s-j*q.t:du+extra*j/(n-1)));if(o.e<.85*k.e)k=o}}
+  if(k.e<.8*e){w.off=k.off;w.r=k.r;return k.e/w.win.e}return e/w.win.e}
+
+function doubt(w,f,q){                          // would another character fit a letter about as well? Then the reading is not certain
+  const win=w.win,set=setWord(f,w.t),Q={...q,u:w.u,off:w.off},r=render(win,set,Q),m=misfit(win,r),{tot}=letters(win,set,Q,r,m.g),t=[...w.t];
+  for(let j=0;j<t.length;j++)for(const c of kin(w.t)){if(same(c)===same(t[j])||c==='×'&&t[j]==='x'||/[-–]/.test(c)&&/[-–]/.test(t[j]))continue;const o=other(f,set,j,c);if(o&&misfit(win,render(win,o,Q)).e-m.e<.04*tot[j])return true}
+  return false}
+
+const pathOf=(f,t,u,v,s,tr,th,off)=>{const w=setWord(f,t),co=Math.cos(th),si=Math.sin(th);let d='';w.g.forEach((g,i)=>{const p=(x,y)=>{const a=u+(g.x+x)*s+i*tr+(off?off[i]:0),b=v+y*s;return F2(a*co-b*si)+' '+F2(a*si+b*co)};
+  for(const c of g.g.cmd)d+=c.type==='Z'?'Z':c.type+(c.type==='C'?p(c.x1,c.y1)+' '+p(c.x2,c.y2)+' ':c.type==='Q'?p(c.x1,c.y1)+' ':'')+p(c.x,c.y)});return d};
+
+function inkColour(P,pal,l,words){             // colour of the letters: a palette colour if one is close, else their own
+  const s=[0,0,0],a=pal[l.paper];let n=0;for(const w of words){const{win,r}=w,ch=[P.Y,P.U,P.V].map((c,q)=>{const t=new Float32Array(win.w*win.h);for(let y=0,p=0;y<win.h;y++)for(let x=0;x<win.w;x++,p++)if(win.k[p])t[p]=c[(y+win.Y0)*P.W+x+win.X0]-a[q];return soften(t,win.w,win.h)});
+    for(let p=0;p<r.length;p++)if(win.k[p]&&r[p]>.1){n+=r[p]*r[p];for(let q=0;q<3;q++)s[q]+=r[p]*ch[q][p]}}
+  if(!n)return{k:l.k,col:null,d:[]};let k=l.k,bd=1e9;const at=g=>s.map((v,q)=>a[q]+g*v/n),d=pal.map((c,j)=>{if(j===l.paper)return 1e9;let b=1e9;for(let g=.95;g<=1.35;g+=.05)b=Math.min(b,dist(c,at(g)));return b});d.forEach((v,j)=>{if(v<bd){bd=v;k=j}});
+  return{k,d,col:bd>30?'#'+toRGB(at(1.05)).map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join(''):null}}
+
+const stick=(w,set,q,u,l)=>{const o=w.off,n=set.n,a=u+set.b[0]*q.s+(o?o[0]:0),b=u+set.b[1]*q.s+(n-1)*q.t+(o?o[n-1]:0);return Math.max(0,Math.max(w.u0-a,b-w.u1,.7*Math.abs(b-w.u1))-.8-.04*l.cap)/l.cap*.6};
+const GOOD=.16,LIMIT=[0,.07,.09,.12,GOOD];     // a word is accepted below this misfit; short ones must match better
+const SIGNS=[...'=+±×<>–·÷~≤≥'];
+const GAS=/^(Pa|Sa|Sv|Pv|Ca|Cv|Sp|Et|Fi|F|P|S|D|V|C)?C?O$/;
+const UNIT=/^\(?((([µmknpd]?(g|mol|L|l|s|Pa|Hz|V|A|W|J|Eq))|c?m|mm|IU|IE|U|mmHg|cmH2O|min|h|uur|dag|d|rpm|bpm|°C)[/·]?)+[).,;]?$/; // units are read correctly even where l, I and / look alike
+const TWIN=['x×','-–','0O',"'’",'pµ','uµ']; // characters the OCR mixes up but the pixels tell apart
+// reads: [{i: line, view, words:[{text,confidence,x0,x1}]}]; edits: {line: {text, font}}
+function fitText(T,reads,fonts,edits,progress){
+  const{st:{P,pal},lines}=T;let jobs=[];edits=edits||{};
+  for(const r of reads){const l0=lines[r.i],v=l0.views[r.view],l=v.l;l.cov=l0.cov;let words=wordsOf(v,r.words);const e=edits[r.i];if(e&&e.text!==undefined)words=wordsFrom(l,e.text,words);
+    if(!words.length)continue;for(const w of words)w.win=windowOf(l,w.u0,w.u1,Math.min(w.v0,l.base-l.cap),Math.max(w.v1,l.base),Math.max(2,Math.min(4,l.cap*.25)));
+    jobs.push({l,i:r.i,v:r.view,words,edit:e||{},conf:r.conf||0,n:words.reduce((a,w)=>a+w.t.length,0)})}
+  // 1. every font on (a sample of) every line
+  const test=(j,f,ws,its)=>{const z=ws[0].z||1,s=start(z>1?{...j.l,base:j.l.base/z}:j.l,ws,f);if(!s)return 9;const r=refit(ws.map((w,i)=>({win:w.win,set:s.set[i]})),s.q,s.on,its,'vs');
+    let a=0,n=0,g=0;ws.forEach((w,i)=>{let e=r.cur[i].e;if(its>2&&e>.04*w.win.e){const k=slide(w.win,s.set[i],{...r.q,u:r.q.u[i]},2);e=Math.min(e,k.e+3*k.move*w.win.e)}a+=Math.min(e,.7*w.win.e);g+=heavy(r.cur[i].g)*w.win.e;n+=w.win.e});test.g=g/n;return a/n+(f.rare?.012:0)}; // the fonts of office and drawing programs are likelier
+  const prep=j=>{const wt=w=>w.t.length*Math.max(30,Math.min(w.conf,90)),pick=j.pick=j.words.slice().sort((a,b)=>wt(b)-wt(a)).slice(0,3);j.small=pick.slice(0,pick[0].t.length<5?2:1).map(w=>shrink(w,Math.round(j.l.cap/11)));j.mid=pick.map(w=>shrink(w,Math.floor(j.l.cap/16)))};
+  const score=j=>{const pen=fonts.map(()=>0);let E=fonts.map(f=>test(j,f,j.small,2));const cut=E.slice().sort((a,b)=>a-b)[17]??9,fine=E.map((e,q)=>{if(e>cut||e>=9)return-1;const v=test(j,fonts[q],j.mid,3);pen[q]=v<9?test.g:0;return v}),low=Math.max(...fine.filter(e=>e<9)); // shortlist, then compare properly
+    E=E.map((e,q)=>fine[q]>=0?fine[q]:e<9?Math.max(low+.02,e+.02):9);
+    fonts.forEach((f,q)=>{if(f.w!==400)return;const b=fonts.findIndex(g=>g.id===f.id&&g.w===700&&g.it===f.it);if(b<0||E[q]>=9||E[b]>=9)return; // regular or bold: by the amount of ink, within one family
+      const[w,l]=E[q]+pen[q]<=E[b]+pen[b]+.004?[q,b]:[b,q];E[l]=Math.max(E[l],E[w]+.05)});
+    const m=Math.min(...E);if(m>.08){const n={};E.map((e,q)=>[e,fonts[q].kind]).sort((a,b)=>a[0]-b[0]).slice(0,7).forEach(([,k])=>n[k]=(n[k]||0)+1);const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];E=E.map((e,q)=>e<9&&fonts[q].kind!==k?e+.25*m:e)}
+    return E};
+  jobs.forEach(prep);
+  jobs.forEach((j,z)=>{const h=j.edit.text&&j.edit.was;j.E=h&&!j.edit.font?fonts.map(f=>f.id===h.face.id&&f.w===h.face.w&&f.it===h.face.it?0:9):score(j);if(h&&!j.edit.font)j.fam=h.face.id;
+    const d=j.pick.filter(w=>/[-–]/.test(w.t)&&!w.dashed&&w.t.length>1&&!(j.edit.text));if(d.length){const old=d.map(w=>w.t),E=j.E;d.forEach(w=>w.t=/–/.test(w.t)?w.t.replace(/–/g,'-'):w.t.replace(/-/g,'–'));prep(j);j.E=score(j); // hyphen or dash? The font that fits best decides
+      if(Math.min(...j.E)<.93*Math.min(...E))d.forEach(w=>w.dashed=1);else{d.forEach((w,i)=>w.t=old[i]);j.E=E;prep(j)}}
+    progress&&progress(.7*(z+1)/jobs.length)});
+  if(!Object.keys(edits).length){const top=new Map();for(const j of jobs){j.low=Math.min(...j.E)-j.conf/2000;const t=top.get(j.i);if(!t){top.set(j.i,j);continue}const[a,b]=j.v>t.v?[t,j]:[j,t];top.set(j.i,j.l.th===0||Math.abs(Math.abs(j.l.th)-Math.PI)<1e-6?(b.conf>=85&&(b.low<.7*a.low||a.conf<40)?b:a):b.conf>=70&&(b.conf>a.conf+12||b.low<.5*a.low&&b.conf>a.conf-10)?b:a)}jobs=jobs.filter(j=>top.get(j.i)===j)}
+  // 2. a drawing uses few typefaces: take the one that explains most text, then the next for what it leaves
+  const fam=[...new Set(fonts.map(f=>f.id))],best=(j,id)=>Math.min(...j.E.map((e,q)=>fonts[q].id===id?e:9));
+  for(const j of jobs)if(j.edit.font)j.fam=j.edit.font;
+  const open=jobs.filter(j=>!j.fam);let left=open.filter(j=>j.n>=8);const known=[];if(!left.length)left=open;const short=open.filter(j=>!left.includes(j));
+  while(left.length){let pick=fam[0],b=1e18;for(const id of fam){let s=0;for(const j of left)s+=j.n*Math.min(best(j,id),.6);if(s<b-.006*left.reduce((a,j)=>a+j.n,0)){b=s;pick=id}}
+    known.push(pick);const rest=left.filter(j=>{const m=Math.min(...j.E);if(best(j,pick)<=(m<.06?m+.02:m*1.15)+.3/j.n){j.fam=pick;return false}return true});
+    if(rest.length===left.length){for(const j of rest)j.fam=fonts[j.E.indexOf(Math.min(...j.E))].id;break}left=rest}
+  for(const j of open)if(j.fam){let k=j.fam;for(const id of known)if(best(j,id)<best(j,k)-.006-.3/j.n)k=id;j.fam=k}
+  for(const j of short){const m=Math.min(...j.E);let k=known[0];for(const id of known)if(best(j,id)<best(j,k)-.003)k=id;j.fam=best(j,k)<=Math.max(2*m,m+.03)?k:fonts[j.E.indexOf(m)].id}
+  if(!Object.keys(edits).length){               // short labels (tick marks, single letters): compare with every character, one font for all of a size
+    const want=['arimo','tinos','carlito','dejavu-sans','open-sans','roboto','inter','lato','selawik','gelasio'],ids=[...new Set([...want,...known.slice(0,4)])],F0=fonts.filter(f=>ids.includes(f.id)&&!f.it).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id)),groups=[];
+    const size=(l,f)=>{const o=setWord(f,'0');return o?l.cap/(o.b[3]-o.b[2]):l.cap/.72};
+    lines.forEach((l,i)=>{if(columns(l).length>5)return;const j=jobs.find(j=>j.i===i),g=groups.find(g=>dist(g.col,l.col)<60&&g.paper===l.sheet&&g.th===l.th&&Math.abs(g.cap/l.cap-1)<.09);(g||(groups.push({k:l.k,col:l.col,paper:l.sheet,th:l.th,cap:l.cap,m:[]}),groups[groups.length-1])).m.push({l,i,j})});
+    for(const g of groups){const near={};for(const j of jobs)if(j.n>5&&j.l.k===g.k&&j.l.sheet===g.paper)near[j.fam]=(near[j.fam]||0)+j.n;const F=F0.slice().sort((a,b)=>a.w-b.w||(near[b.id]||0)-(near[a.id]||0));
+      const num=g.m.filter(m=>m.j&&/^[\d.,%–-]+$/.test(m.j.words.map(w=>w.t).join(''))),sm=(num.length>1?num:g.m).slice().sort((a,b)=>columns(b.l).length-columns(a.l).length).slice(0,8);let top=F.map(f=>{let e=0,g=0,n=0;for(const{l}of sm){const r=spell(l,f,[size(l,f)],DIGITS),c=columns(l).length;e+=c*(r?r.E:.2);g+=c*(r?r.g:.1);n+=c}return{f,e:e/n,g:g/n}});
+      top=top.filter(t=>{const o=top.find(o=>o.f.id===t.f.id&&o.f.w!==t.f.w);return!o||(t.f.w===400?t.e+t.g<=o.e+o.g+.004:t.e+t.g<o.e+o.g-.004)});for(const t of top)t.e-=near[t.f.id]?.03:known.includes(t.f.id)?.008:0;const low=Math.min(...top.map(t=>t.e));top=[...top.filter(t=>t.e<=low+.012),...top.filter(t=>t.e>low+.012).sort((a,b)=>a.e-b.e)];
+      if(top[0].e>.12)top=F.filter(f=>known.includes(f.id)&&known.indexOf(f.id)<3).map(f=>({f,e:1}));top=top.slice(0,top[0]&&top[0].e<.12?1:6);
+      for(const{l,i,j}of g.m){const e0=j?best(j,j.fam):9;let b=null;for(const{f}of top)for(const set of[DIGITS,ALPHA]){if(b&&b.E<.05)break;const r=spell(l,f,[size(l,f)],set);if(r&&(!b||r.E<b.E*.75))b={...r,f}}
+        if(j&&j.n<=5&&top.length===1){const f=top[0].f,e=test(j,f,j.mid,3),m=Math.min(...j.E);if(e<Math.max(2.5*m,m+.05)){j.fam=f.id;j.E=fonts.map(g=>g===f?e:9)}} // labels of one size share one font
+        if(!b||b.vague||b.E>.11||j&&j.conf>=80&&j.n>2&&b.E>.4*e0||b.E>e0*.9&&!(j&&j.words.map(w=>w.t).join('')===b.ws.map(w=>w.t).join(''))||VAGUE.test(b.ws.map(w=>w.t).join('')))continue;
+        for(const w of b.ws)w.win=windowOf(l,w.u0,w.u1,Math.min(w.v0,l.base-l.cap),Math.max(w.v1,l.base),Math.max(2,Math.min(4,l.cap*.25)));
+        if(j&&j.conf>60&&j.words.map(w=>w.t).join('')===b.ws.map(w=>w.t).join(''))for(const w of b.ws)w.conf=j.conf;
+        const nj={l,i,words:b.ws,edit:{},conf:60,n:b.ws.reduce((a,w)=>a+w.t.length,0),pick:b.ws,fam:b.f.id,E:fonts.map(f=>f===b.f?b.E:f.id===b.f.id?b.E+.05:9)};if(j)jobs[jobs.indexOf(j)]=nj;else jobs.push(nj)}}}
+  // 0 or O: a zero among digits; alone, whatever the other labels of that size are, numbers or letters
+  const sole=j=>j.words.length===1?j.words[0].t:'',like=(j,re)=>jobs.filter(t=>t!==j&&t.l.k===j.l.k&&Math.abs(t.l.cap/j.l.cap-1)<.12&&re.test(sole(t))).length;
+  for(const j of jobs)if(!j.edit.text)for(const w of j.words){let c=/^[\dO.,]*\d[\dO.,]*$/.test(w.t)&&w.t!=='0'?'0':'';
+    if(/^[0O]$/.test(sole(j))){const n=like(j,/^[1-9][\d.,]*%?$/),a=like(j,/^[A-NP-Z]$/);c=n>2&&n>a?'0':a>1&&a>n?'O':''}
+    if(c){w.t=w.t.replace(/[0O]/g,c);w.zero=1}}
+  // 3. final position, repair of misread letters, sub- and superscripts, acceptance
+  const out=[];jobs.forEach((j,z)=>{const l=j.l;let qf=-1;j.E.forEach((e,q)=>{if(fonts[q].id===j.fam&&(qf<0||e<j.E[qf]))qf=q});const f=fonts[qf];
+    // regular unless bold or italic is clearly better
+    const plain=(ok,t)=>fonts.findIndex((g,q)=>g.id===j.fam&&ok(g)&&j.E[q]<9&&j.E[q]<=j.E[qf]*t+.008),up=plain(g=>g.w===400&&!g.it,1.12),lt=f.w>400?plain(g=>g.w===400&&g.it===f.it,1.25):-1,F=up>=0?fonts[up]:lt>=0?fonts[lt]:f;
+    let words=j.words.filter(w=>setWord(F,w.t)),s=words.length&&start(l,words,F);if(!s){out.push({i:j.i,view:lines[j.i].views.findIndex(v=>v.l===l),ok:false,words:[],text:j.words.map(w=>w.t).join(' ')});return}
+    let ws=words.map((w,i)=>({win:w.win,set:s.set[i]})),r=refit(ws,s.q,s.on,6,'vst');
+    if(!j.edit.text)words.forEach((w,i)=>{if(r.cur[i].e/w.win.e>.2||w.t.length<2)return;const t=check(w,F,ws[i].set,{...r.q,u:r.q.u[i]},w.conf>=85);if(t!==w.t){const set=setWord(F,t),k=set&&settle([{win:w.win,set}],{...r.q,u:[r.q.u[i]]},2,'');if(k&&k.E<r.cur[i].e){w.was=w.t;w.fixed=1;w.t=t;ws[i].set=set;r.q.u[i]=k.q.u[0];r.cur[i]=k.cur[0]}}});
+    const es=words.map((w,i)=>r.cur[i].e/w.win.e).sort((a,b)=>a-b),usual=es[es.length>>1]; // in a font that is only similar, small differences say nothing about the letters
+    if(!j.edit.text)words.forEach((w,i)=>{if(w.conf>=75&&(usual>.09||r.cur[i].e/w.win.e<2*usual+.03))return;const e0=r.cur[i].e+stick(w,ws[i].set,r.q,r.q.u[i],l)*w.win.e;if(e0/w.win.e>.035){const c=repair(w,F,r.q,i,l);if(c&&c.t!==w.t&&c.E<(w.conf>=85?.45:.7)*e0&&same(c.t)!==same(w.t)){w.was=w.t;w.fixed=1;w.t=tidy(c.t);ws[i].set=c.set;r.q.u[i]=c.u;r.cur[i]={r:c.r,g:c.g,e:c.e}}}});
+    const fine=ws.map((_,i)=>i).filter(i=>r.cur[i].e/words[i].win.e<.25);r=refit(ws,r.q,fine.length?fine:s.on,5,'vst');
+    if(!j.edit.text)words.forEach((w,i)=>{let e=r.cur[i].e;for(const p of TWIN)if((p!=='-–'||!w.dashed)&&(p!=='0O'||!w.zero))for(let q=0;q<w.t.length;q++)for(const c of p){if(c===w.t[q]||!p.includes(w.t[q]))continue;const t=w.t.slice(0,q)+c+w.t.slice(q+1),set=setWord(F,t);if(!set||p.includes('µ')&&(c!=='µ'||!UNIT.test(t)))continue;const u=r.q.u[i],[k]=[u,u+(ws[i].set.adv-set.adv)*r.q.s].map(u=>settle([{win:w.win,set}],{...r.q,u:[u]},2,'')).sort((a,b)=>a.E-b.E);if((k.E<(c==='–'||c==='-'?.93:c==='µ'&&/^.g\/kg/.test(t)?1.02:.8)*e)&&(c!=='O'||!/\d/.test(w.t.replace('0','')))&&(c!=='0'||/^[\d.,O()%–-]+$/.test(w.t))){w.was=w.was||w.t;w.t=t;ws[i].set=set;r.q.u[i]=k.q.u[0];r.cur[i]=k.cur[0];e=k.E}}});
+    words.forEach((w,i)=>{w.r=r.cur[i].r;w.g=r.cur[i].g;w.u=r.q.u[i];w.E=seat(w,ws[i].set,r.q,r.cur[i].e)+stick(w,ws[i].set,r.q,r.q.u[i],l);
+      if(w.t==='x'&&words.length>1&&w.E>.06&&F.glyph('×')){w.t='×';ws[i].set=setWord(F,'×');w.E=9}
+      if(w.E>.03&&/^[^\p{L}\p{N}]+$/u.test(w.t)){let bt=null; // = + × ± sit at a different height in every font
+        for(const c of w.t.length>1?[w.t]:new Set([w.t,...SIGNS])){const set=setWord(F,c);if(!set)continue;const b=set.b,s0=Math.max(.7*r.q.s,Math.min(1.35*r.q.s,(w.u1-w.u0)/(b[1]-b[0]))),k=settle([{win:w.win,set}],{u:[w.u0-s0*b[0]],v:(w.v0+w.v1)/2-s0*(b[2]+b[3])/2,s:s0,t:0},6,'vs'),e=k.E/w.win.e;if(!bt||e<(c===w.t?1.1:.8)*bt.e)bt={e,k,c,set}}
+        if(bt&&bt.e<.8*w.E){w.E=bt.e;w.r=bt.k.cur[0].r;w.g=bt.k.cur[0].g;w.u=bt.k.q.u[0];w.own={v:bt.k.q.v,s:bt.k.q.s};w.off=null;if(bt.c!==w.t){w.was=w.t;w.t=bt.c;ws[i].set=bt.set}}}});
+    const res={j,q:r.q,i:j.i,view:lines[j.i].views.findIndex(v=>v.l===l),font:fonts.indexOf(F),th:l.th,s:r.q.s,v:r.q.v,t:r.q.t,words,l,F};
+    res.sub=l.sub.map(a=>{const win=windowOf(l,a.u0,a.u1,a.v0,a.v1,1.2,true);let b=null;const up=(l.base-(a.v0+a.v1)/2)/l.cap>.55;for(const c of SMALL){if(up?/[o0]/.test(c):c==='°')continue;const t=setWord(F,c);if(!t)continue;const hh=t.b[3]-t.b[2],s0=Math.max((a.v1-a.v0)/hh,(a.u1-a.u0)/(t.b[1]-t.b[0]));if(s0<.4*r.q.s||s0>(c==='°'?1.4:.95)*r.q.s)continue;
+        const k=settle([{win,set:t}],{u:[a.u0-s0*t.b[0]],v:a.v1-s0*t.b[3],s:s0,t:0},4,'vs');if(!b||k.E<b.E)b={E:k.E,q:k.q,c}}
+      return b&&{t:b.c,u:b.q.u[0],v:b.q.v,s:b.q.s,E:b.E/win.e,ok:b.E/win.e<GOOD,m:[a],a}}).filter(Boolean);
+    out.push(res);progress&&progress(.7+.3*(z+1)/jobs.length)});
+  // which words are good enough? Misfit, OCR confidence, and whether another letter would fit as well
+  const typical=new Map();for(const o of out)for(const w of o.words)if(w.conf>=88&&w.E<GOOD&&w.t.length>2){if(!typical.has(o.F))typical.set(o.F,[]);typical.get(o.F).push(w.E)}
+  for(const[f,a]of typical)typical.set(f,a.sort((a,b)=>a-b)[a.length>>1]);
+  for(const{j,q,F,words,sub}of out.filter(o=>o.F)){const forced=!!(j.edit.text||j.edit.font),soft=Math.max(.09,Math.min(.13,1.4*(typical.get(F)||0))); // no free font equals the original: a font that always fits a little less well is no reason to doubt a word
+    for(const w of words){const n=w.t.length,sign=/^[=+×±<>%–-]$/.test(w.t),lim=w.conf>=80||words.length>2&&sign?GOOD:LIMIT[Math.min(n,4)];let d;const clear=()=>d??=UNIT.test(w.t)||GAS.test(w.t)||!doubt(w,F,w.own?{...q,...w.own,t:0}:q);w.near=w.E>=GOOD;
+      const fits=w.E<lim&&(w.E<soft||w.conf>=88||n<2||w.conf>=60&&clear())&&!(w.fixed&&w.conf<90&&w.E>.05)&&(w.conf>=(n>2?82:90)||clear()),read=j.conf>=80&&w.conf>=(n>2?88:90)&&!w.was&&n+j.n>4&&w.E<.5; // read: in a font that is only similar
+      w.ok=forced||(fits||read)&&!(words.length<2&&(VAGUE.test(w.t)&&(w.conf<80||w.E>.06)||n<2&&w.conf<50))&&!(w.conf<88&&/[~_|\\^{}"*]/.test(w.t))&&!(/^[–—-]$/.test(w.t)&&(w===words[0]||w===words[words.length-1]))} // a dash at the end of a line is a tick mark
+    const len=a=>a.reduce((n,w)=>n+w.t.length,0);if(len(words.filter(w=>w.ok))>.6*len(words))for(const w of words)if(w.conf>=80&&w.E<GOOD&&!w.fixed&&!/^[–—-]$/.test(w.t))w.ok=true; // in good company
+    if(!forced){if(!words.some(w=>w.ok&&/[\p{L}\p{N}]/u.test(w.t)))for(const w of words)w.ok=false; // rules and dots are not text
+      if(words.some(w=>w.near)&&words.some(w=>!w.ok&&w.t.length>1))for(const w of words)if(w.E>.1)w.ok=false} // no mix of a similar font and traced words
+    if(!words.some(w=>w.ok))for(const b of sub)b.ok=false}
+  for(const o of out)if(o.F&&o.j.edit.text&&o.j.edit.was){const h=o.j.edit.was,ws=o.words,e=ws.reduce((a,w)=>a+w.E*w.win.e,0)/ws.reduce((a,w)=>a+w.win.e,0);if(e<.12)continue;
+    let u=o.l.u0;const gap=(o.F.glyph(' ')||{adv:.28}).adv;ws.forEach((w,i)=>{const t=setWord(o.F,w.t);if(!i)u-=t.b[0]*h.s;w.u=u;w.off=null;w.own={v:h.v,s:h.s};u+=(t.adv+gap)*h.s});o.typed=h}
+  // 4. one size for lines that were meant to have one size
+  const full=out.filter(o=>o.words.length&&o.F&&!o.typed),done=new Set();
+  for(const o of full.slice().sort((a,b)=>b.words.reduce((s,w)=>s+w.t.length,0)-a.words.reduce((s,w)=>s+w.t.length,0))){if(done.has(o))continue;const g=full.filter(p=>!done.has(p)&&p.F===o.F&&Math.abs(p.s/o.s-1)<.05);
+    let a=0,n=0;for(const p of g){const w=p.words.reduce((s,x)=>s+x.win.e,0);a+=p.s*w;n+=w;done.add(p)}const s=a/n;if(g.length<2)continue;
+    for(const p of g){const ws=p.words.map(w=>({win:w.win,set:setWord(p.F,w.t)})),good=ws.map((_,i)=>i).filter(i=>p.words[i].E<.25&&!p.words[i].own),k=refit(ws,{s,v:p.v,t:p.t,u:p.words.map(w=>w.u)},good.length?good:ws.map((_,i)=>i),4,'vt'),e0=p.words.reduce((q,w,i)=>q+(w.own?k.cur[i].e:w.E*w.win.e),0);
+      if(k.cur.reduce((a,c)=>a+c.e,0)<e0*1.25+.002*n/g.length){p.s=s;p.v=k.q.v;p.t=k.q.t;p.words.forEach((w,i)=>{if(w.own)return;w.u=k.q.u[i];w.r=k.cur[i].r;w.E=seat(w,ws[i].set,k.q,k.cur[i].e)})}}}
+  // 5. result
+  const votes=pal.map(()=>0);for(const o of out)if(o.F){o.ink=o.typed?{k:o.typed.k,col:o.typed.col,d:[]}:inkColour(P,pal,o.l,o.words);if(!o.ink.col)votes[o.ink.k]+=o.words.reduce((a,w)=>a+w.t.length,0)}
+  for(const o of out)if(o.F&&!o.ink.col){const d=o.ink.d,m=d[o.ink.k];d.forEach((v,j)=>{if(v<30&&v<m+14&&votes[j]>3*votes[o.ink.k])o.ink.k=j})} // of two colours that fit about as well, the one most text has
+  return out.map(o=>{if(!o.F)return{i:o.i,view:o.view,ok:false,text:o.text,runs:[]};const l=o.l,{k,col}=o.ink,runs=[];
+    const add=(t,u,v,s,tr,w,small)=>{const d=pathOf(o.F,t,u,v,s,tr,o.th,w.off),co=Math.cos(o.th),si=Math.sin(o.th);runs.push({t,x:u*co-v*si,y:u*si+v*co,s,tr,d,dx:w.off?setWord(o.F,t).g.map((g,i)=>+(g.x*s+i*tr+w.off[i]).toFixed(2)):null,E:w.E,conf:w.conf,was:w.was,ok:w.ok,near:!!w.near,g:w.g,small:!!small,q:w.m.map(p=>p.c.q),b:[Math.min(...w.m.map(p=>p.u0)),Math.max(...w.m.map(p=>p.u1)),Math.min(...w.m.map(p=>p.v0)),Math.max(...w.m.map(p=>p.v1))],u0:u})};
+    for(const w of o.words)w.own?add(w.t,w.u,w.own.v,w.own.s,0,w):add(w.t,w.u,o.v,o.s,o.t,w);for(const w of o.sub)add(w.t,w.u,w.v,w.s,0,w,true);runs.sort((a,b)=>a.u0-b.u0);
+    const co=Math.cos(l.th),si=Math.sin(l.th),pt=(u,v)=>[u*co-v*si,u*si+v*co],m=l.cap*.18;
+    return{i:o.i,view:o.view,ok:runs.some(r=>r.ok),k,col,paper:l.paper,cap:l.cap,font:o.font,th:o.th,text:o.words.map(w=>w.t).join(' '),runs,box:[pt(l.u0-m,l.v0-m),pt(l.u1+m,l.v0-m),pt(l.u1+m,l.v1+m),pt(l.u0-m,l.v1+m)]}})}
+
+function textMask(T,texts){                    // which pixels each accepted word replaces: value = 1 + paper colour
+  const{st:{P,L},ink,S,lines}=T,{W,H,N}=P,q=new Map();for(const t of texts)if(t.use!==false)for(const r of t.runs)if(r.ok)for(const c of r.q)q.set(c,t.paper+1);
+  const inLine=new Set(lines.flatMap(l=>l.parts.map(c=>c.q)));for(const t of texts)if(t.use!==false){const rs=t.runs.filter(r=>r.ok&&r.b);if(!rs.length)continue;const co=Math.cos(t.th),si=Math.sin(t.th),m=t.cap*.3+1; // JPG specks around the letters
+    for(const c of S){if(q.has(c.q)||inLine.has(c.q)||Math.max(c.x1-c.x0,c.y1-c.y0)>.45*t.cap+1)continue;const x=(c.x0+c.x1)/2,y=(c.y0+c.y1)/2,u=x*co+y*si,v=y*co-x*si;if(rs.some(r=>u>r.b[0]-m&&u<r.b[1]+m&&v>r.b[2]-m&&v<r.b[3]+m))q.set(c.q,t.paper+1)}}
+  let M=new Uint8Array(N);for(let i=0;i<N;i++)if(ink[i]>=0&&q.has(ink[i]))M[i]=q.get(ink[i]);
+  for(let pass=0;pass<2;pass++){const O=M.slice();for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){if(M[i]||ink[i]>=0)continue;const v=x&&M[i-1]||x<W-1&&M[i+1]||y&&M[i-W]||y<H-1&&M[i+W]||(x&&y&&M[i-W-1])||(x<W-1&&y&&M[i-W+1])||(x&&y<H-1&&M[i+W-1])||(x<W-1&&y<H-1&&M[i+W+1]);
+      if(v&&L.A[i]===v-1)O[i]=v}M=O}
+  return M}
 // MODEL END
 </script>
 
@@ -479,12 +991,22 @@ const SL=[['sens','Colour detail',1,8,1,v=>v,'Higher keeps pale tints apart; low
  ['weight','Line weight',-.6,.6,.05,v=>(v>0?'+':'')+v.toFixed(2),''],
  ['smooth','Smoothing',.1,1.2,.05,v=>v.toFixed(2)+' px','How far a curve may stray from the edge.'],
  ['speckle','Ignore specks under',0,60,1,v=>v+' px²','']];
+// Open fonts, with the common font each one stands in for. Files: npm @fontsource/<id>, regular, bold and both italics.
+const kind=id=>/tinos|caladea|gelasio|serif|stix|garamond|merri|katex/.test(id)?'serif':/cousine|courier|mono$/.test(id)?'monospace':'sans-serif';
+const FAM=[['arimo','5.3.1','Arimo','Arial, Helvetica'],['tinos','5.3.1','Tinos','Times New Roman'],['cousine','5.3.1','Cousine','Liberation Mono'],['courier-prime','5.3.1','Courier Prime','Courier New'],['carlito','5.3.1','Carlito','Calibri'],['caladea','5.3.1','Caladea','Cambria'],['gelasio','5.3.1','Gelasio','Georgia'],
+ ['selawik','5.2.1','Selawik','Segoe UI'],['dejavu-sans','5.3.1','DejaVu Sans','Verdana'],['open-sans','5.3.1','Open Sans'],['roboto','5.3.1','Roboto'],['lato','5.3.1','Lato'],['cabin','5.3.1','Cabin','Gill Sans'],['dejavu-mono','5.3.1','DejaVu Sans Mono','Menlo'],['source-sans-3','5.3.2','Source Sans 3'],['noto-sans','5.3.1','Noto Sans'],['noto-serif','5.3.1','Noto Serif'],
+ ['inter','5.3.2','Inter'],['montserrat','5.3.1','Montserrat'],['poppins','5.3.1','Poppins'],['nunito-sans','5.3.1','Nunito Sans'],['fira-sans','5.3.1','Fira Sans'],['ubuntu','5.3.1','Ubuntu'],['ibm-plex-sans','5.3.1','IBM Plex Sans'],['roboto-condensed','5.3.1','Roboto Condensed'],['archivo-narrow','5.3.1','Archivo Narrow','Arial Narrow'],
+ ['comic-neue','5.3.1','Comic Neue','Comic Sans MS'],['stix-two-text','5.3.1','STIX Two Text'],['eb-garamond','5.3.1','EB Garamond','Garamond'],['merriweather','5.3.1','Merriweather'],['katex','0.16.11','Computer Modern (LaTeX)','Latin Modern Roman, CMU Serif']];
+const CDN='https://cdn.jsdelivr.net/npm/',FACES=FAM.flatMap(([id,v,,as])=>id==='katex'?[['Main-Regular',400,0],['Main-Bold',700,0],['Main-Italic',400,1],['Math-Italic',400,1]].map(([f,w,it])=>({id,w,it,rare:1,kind:kind(id),url:`${CDN}katex@${v}/dist/fonts/KaTeX_${f}.woff`})):
+ [[400,0],[700,0],[400,1],[700,1]].filter(([,it])=>!it||id!=='selawik').map(([w,it])=>({id,w,it,rare:as?0:1,kind:kind(id),url:`${CDN}@fontsource/${id}@${v}/files/${id}-latin-${w}-${it?'italic':'normal'}.woff`})));
+const css=id=>{const f=FAM.find(f=>f[0]===id);return[...(f[3]?f[3].split(', '):[]),f[2].replace(/ \(.*/,''),kind(id)].map(n=>/ /.test(n)?`'${n}'`:n).join(', ')};
 let S={...DEF},img=null,name='drawing',res=null,colours=[],fixed=null,view={x:0,y:0,z:1},split=.5,worker=null,url=null,timer=0,loadId=0,warnSize='';
 
 $('sliders').innerHTML=SL.map(([k,l,a,b,s,,n])=>`<div class="f"><label for="s-${k}">${l}<output id="o-${k}"></output></label><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}">${n?`<p class="note" style="margin:0">${n}</p>`:''}</div>`).join('');
 function showSliders(){for(const[k,,,,,f]of SL){$('s-'+k).value=S[k];$('o-'+k).textContent=f(S[k])}}
 for(const[k,,,,,f]of SL)$('s-'+k).oninput=e=>{S[k]=+e.target.value;$('o-'+k).textContent=f(S[k]);if(k==='sens')fixed=null;queue()};
-$('snap').onchange=()=>queue();$('bw').onchange=()=>{fixed=null;queue()};$('trans').onchange=()=>draw();
+$('snap').onchange=()=>queue();$('bw').onchange=()=>{fixed=null;queue()};$('ocr').onchange=()=>{if(!$('ocr').checked)stopText();textUI();queue()};$('live').onchange=()=>{$('livenote').hidden=!$('live').checked;draw()};
+$('lang').onchange=()=>{if(pool)pool.then(p=>p.forEach(w=>w.terminate()),()=>{});pool=null;stopText();txt=null;queue()};$('trans').onchange=()=>draw();
 $('reset').onclick=()=>{S={...DEF};fixed=null;$('snap').checked=true;$('bw').checked=$('trans').checked=false;showSliders();queue()};
 showSliders();
 
@@ -500,6 +1022,7 @@ async function load(blob,n){
   w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(bmp,0,0,w,h);
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
+  stopText();txt=null;
   img=x.getImageData(0,0,w,h);name=(n||'drawing').replace(/\.[^.]+$/,'')||'drawing';res=null;fixed=null;say('');
   $('drop').hidden=true;$('work').hidden=$('ctl').hidden=false;$('wrap').classList.remove('empty');
   $('dsvg').disabled=$('dpng').disabled=true;$('stat').textContent='';$('pal').innerHTML='';
@@ -507,22 +1030,80 @@ async function load(blob,n){
 async function decode(blob){
   const u=URL.createObjectURL(blob);try{const i=new Image();i.src=u;await i.decode();if(!i.naturalWidth)throw Error('no size');return i}finally{setTimeout(()=>URL.revokeObjectURL(u),0)}}
 
-function queue(){clearTimeout(timer);timer=setTimeout(run,180)}
+function queue(){if(!img)return;$('dsvg').disabled=$('dpng').disabled=true;clearTimeout(timer);timer=setTimeout(run,180)}
 let workerUrl;
+const textKey=()=>[loadId,$('bw').checked,$('lang').value,...fixed.map(f=>f.c.join())].join('|');
+const texts=()=>$('ocr').checked&&txt&&txt.key===res.key?txt.texts:[];
 function run(){
-  if(!img)return;clearTimeout(timer);if(worker)worker.terminate();
+  if(!img)return;const key=fixed&&textKey(),useText=$('ocr').checked&&txt&&txt.key===key;clearTimeout(timer);if(worker)worker.terminate();
   workerUrl=workerUrl||URL.createObjectURL(new Blob([$('model').textContent+';onmessage=e=>{const r=trace(e.data.img,e.data.o,p=>postMessage({p}));postMessage({r})}'],{type:'text/javascript'}));
-  const w=worker=new Worker(workerUrl),t0=performance.now();$('busy').hidden=false;$('busy').textContent='Tracing…';
+  const w=worker=new Worker(workerUrl),t0=performance.now();$('busy').hidden=false;$('busy').textContent='Tracing…';$('dsvg').disabled=$('dpng').disabled=true;
   const done=()=>{w.terminate();if(worker===w)worker=null;$('busy').hidden=true};
   w.onmessage=e=>{if(worker!==w)return;if(e.data.p!==undefined){$('busy').textContent=`Tracing… ${Math.round(e.data.p*100)}%`;return}
-    done();const old=fixed;res=e.data.r;res.ms=performance.now()-t0;colours=old?old.map(f=>f.out):res.palette.map(hex);fixed=old||res.palette.map((c,i)=>({c,out:colours[i]}));
-    $('dsvg').disabled=$('dpng').disabled=false;verdict();palette();draw()};
+    done();const old=fixed;res=e.data.r;res.masked=!!useText;res.ms=performance.now()-t0;colours=old?old.map(f=>f.out):res.palette.map(hex);fixed=old||res.palette.map((c,i)=>({c,out:colours[i]}));res.key=textKey();
+    $('dsvg').disabled=$('dpng').disabled=false;verdict();palette();draw();textUI();if($('ocr').checked&&!(txt&&txt.key===res.key))startText()};
   w.onerror=e=>{if(worker!==w)return;done();say('Tracing failed: '+(e.message||'unknown error')+'. Try a smaller image.',true)};
   // Colours the user edited or merged are kept; otherwise they are detected again.
-  w.postMessage({img:{data:img.data,width:img.width,height:img.height},o:{...S,snap:$('snap').checked,bw:$('bw').checked,palette:fixed?fixed.map(f=>f.c):null}})}
+  w.postMessage({img:{data:img.data,width:img.width,height:img.height},o:{...S,snap:$('snap').checked,bw:$('bw').checked,palette:fixed?fixed.map(f=>f.c):null,mask:useText?txt.mask:null}})}
+
+// ---- text: find lines (worker) -> read them (Tesseract) -> match fonts (worker) -> trace again without those letters
+let txt=null,tw=null,twUrl=null,pool=null,tessLoad=null;
+function stopText(){if(tw){tw.terminate();tw=null}note('')}
+function note(t){$('ocrnote').textContent=t}
+async function readers(){
+  if(!window.Tesseract)await(tessLoad=tessLoad||new Promise((ok,no)=>{const s=document.createElement('script');s.src=CDN+'tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;no(Error('download'))};document.head.append(s)}));
+  if(!pool){const lang=$('lang').value,n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||4)>>1));
+    pool=Promise.all(Array.from({length:n},async()=>{const w=await Tesseract.createWorker(lang);await w.setParameters({tessedit_pageseg_mode:'7',user_defined_dpi:'300'});return w}));pool.catch(()=>{pool=null})}
+  return pool}
+async function readLine(w,line){                // try the likely reading direction first, the others only if that fails
+  const all=[],read=async(c,v,z)=>{
+    const k=document.createElement('canvas');k.width=c.w;k.height=c.h;const d=new ImageData(c.w,c.h);for(let i=0;i<c.data.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=c.data[i];d.data[4*i+3]=255}k.getContext('2d').putImageData(d,0,0);
+    let pic=k;if(z!==1){pic=document.createElement('canvas');pic.width=Math.round(c.w*z);pic.height=Math.round(c.h*z);const x=pic.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(k,0,0,pic.width,pic.height)}
+    const r=await w.recognize(pic,{},{text:false,blocks:true}),words=[];
+    for(const b of r.data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines)for(const q of l.words)words.push({text:q.text,confidence:q.confidence,x0:q.bbox.x0/z,x1:q.bbox.x1/z});
+    let n=0,s=0;for(const q of words){n+=q.text.length;s+=q.text.length*q.confidence}return/[\p{L}\p{N}]/u.test(words.map(q=>q.text).join(''))?{i:line.i,view:v,words,conf:s/n}:null};
+  let best=0;for(let v=0;v<line.views.length;v++){const c=line.views[v];if(c.w<8||c.h<8||c.w*c.h>4e6)continue;if(best>88)break;
+    let r=await read(c,v,1);if(!r||r.conf<88)for(const z of[.7,1.4]){const q=await read(c,v,z);if(q&&(!r||q.conf>r.conf+3))r=q;if(r&&r.conf>=88)break} // letters at another size often read better
+    if(r){all.push(r);best=Math.max(best,r.conf)}}
+  return all}
+async function startText(){
+  stopText();const key=res.key,w=tw=worker_();const live=()=>tw===w;note('Looking for text…');
+  try{
+    const ocr=readers(),found=await ask(w,{find:{img:{data:img.data,width:img.width,height:img.height},o:{...S,bw:$('bw').checked,palette:fixed.map(f=>f.c)}},faces:FACES});if(!live())return;
+    let reads=[];
+    if(found.lines.length){note('Loading the text reader…');const ws=await ocr;if(!live())return;let next=0,done=0;
+      await Promise.all(ws.map(async t=>{while(next<found.lines.length&&live()){const l=found.lines[next++],r=await readLine(t,l);reads.push(...r);if(live())note(`Reading text… ${++done} of ${found.lines.length}`)}}));if(!live())return}
+    note('Matching fonts…');const f=await ask(w,{fit:{reads,edits:{}}});if(!live())return;
+    txt={key,reads,edits:{},...f};txt.reads=f.texts.map(t=>reads.filter(r=>r.i===t.i&&r.view===t.view)[0]||{i:t.i,view:t.view,words:[],conf:0});run()
+  }catch(e){if(live()){stopText();note(e.message==='download'||/import|fetch|network|load/i.test(e.message||e)?'The text reader could not be downloaded, so text is traced. Check your connection, then tick the box again.':'Text recognition failed, so text is traced.')}console.warn(e)}}
+function worker_(){twUrl=twUrl||URL.createObjectURL(new Blob([$('model').textContent+`;
+let T,fonts=null,faces;const load=async()=>{if(fonts)return fonts;if(!self.opentype)importScripts('${CDN}opentype.js@1.3.4/dist/opentype.min.js');
+  const got=await Promise.all(faces.map(async m=>{try{const r=await fetch(m.url);return r.ok?face(opentype.parse(await r.arrayBuffer()),m):null}catch(e){return null}}));fonts=got.filter(Boolean);if(!fonts.length)throw Error('download');return fonts};
+let texts=[];onmessage=async e=>{const m=e.data;try{
+  if(m.find){faces=m.faces;const pre=load().catch(()=>{});T=findText(m.find.img,m.find.o);postMessage({id:m.id,lines:T.out});return}
+  const f=await load();
+  if(m.fit){texts=fitText(T,m.fit.reads,f,m.fit.edits);const face=new Map(f.map((g,i)=>[i,{id:g.id,w:g.w,it:g.it}]));for(const t of texts)t.face=face.get(t.font);if(m.fit.keep)texts=m.fit.keep.filter(k=>!texts.some(t=>t.i===k.i)).concat(texts)}
+  if(m.use)texts=m.use;texts.sort((a,b)=>a.i-b.i);const mask=textMask(T,texts);postMessage({id:m.id,texts,mask})}catch(x){postMessage({id:m.id,err:String(x&&x.message||x)})}}`],{type:'text/javascript'}));return new Worker(twUrl)}
+let askId=0;const ask=(w,m)=>new Promise((ok,no)=>{const id=++askId,h=e=>{if(e.data.id!==id)return;w.removeEventListener('message',h);e.data.err?no(Error(e.data.err)):ok(e.data)};w.addEventListener('message',h);w.addEventListener('error',e=>no(Error(e.message)),{once:true});w.postMessage({...m,id})});
+async function retext(m){const w=tw;if(!w||!txt)return;const r=await ask(w,m);if(tw!==w)return;txt.texts=r.texts;txt.mask=r.mask;run()} // after a correction
+
+function textUI(){const on=$('ocr').checked,ready=on&&txt&&res&&txt.key===res.key,T=ready?txt.texts.filter(t=>/[\p{L}\p{N}]/u.test(t.text)):[];$('textui').hidden=!T.length;$('langrow').hidden=!on;if(!ready){if(!on)note('');return}
+  const words=T.filter(t=>t.use!==false).reduce((a,t)=>a+t.runs.filter(r=>r.ok).length,0),left=T.reduce((a,t)=>a+(t.runs.length?t.runs.filter(r=>!r.ok&&!r.small).length:1),0);
+  note(T.length?`${words} word${words===1?'':'s'} set in a font`+(left?`; ${left} did not match well enough and ${left===1?'is':'are'} traced.`:'.'):'No text found.');
+  if(document.activeElement&&$('lines').contains(document.activeElement)&&$('lines').childElementCount===T.length)return;
+  $('lines').innerHTML='';for(const t of T){const d=document.createElement('div'),c=document.createElement('input'),x=document.createElement('input');c.type='checkbox';c.checked=t.ok&&t.use!==false;d.className=c.checked?'':'off';c.setAttribute('aria-label','Use a font for this line');
+    x.type='text';x.value=t.text;x.spellcheck=false;x.setAttribute('aria-label','Text of this line');x.dataset.i=t.i;d.append(c,x);$('lines').append(d);
+    const edit=()=>{const m=t.runs.find(r=>!r.small),old=txt.edits[t.i]||{},e=txt.edits[t.i]={...old,text:x.value,was:old.was||(m&&t.face?{face:t.face,s:m.s,v:m.y*Math.cos(t.th)-m.x*Math.sin(t.th),k:t.k,col:t.col}:null)};retext({fit:{reads:txt.reads.filter(r=>r.i===t.i),edits:{[t.i]:e},keep:txt.texts}})};
+    c.onchange=()=>{if(c.checked&&!t.ok){edit();return}t.use=c.checked;d.className=c.checked?'':'off';retext({use:txt.texts})};
+    x.onchange=edit;x.onkeydown=e=>{if(e.key==='Enter')x.blur()};x.onfocus=()=>mark(t);x.onblur=()=>mark(null)}
+  const by=new Map();for(const t of T)if(t.ok&&t.use!==false)by.set(t.face.id,(by.get(t.face.id)||0)+1);
+  $('fonts').innerHTML='';for(const[id,n]of[...by].sort((a,b)=>b[1]-a[1])){const l=document.createElement('label'),s=document.createElement('select');l.append('Font',s);
+    for(const f of FAM){const o=document.createElement('option');o.value=f[0];o.textContent=(f[3]?f[3].split(', ')[0]+' ('+f[2]+')':f[2])+(f[0]===id?` · ${n} line${n===1?'':'s'}`:'');o.selected=f[0]===id;s.append(o)}
+    s.onchange=()=>{const e={},is=T.filter(t=>t.ok&&t.face.id===id).map(t=>t.i);for(const i of is)e[i]=txt.edits[i]={...txt.edits[i],font:s.value};note('Matching fonts…');retext({fit:{reads:txt.reads.filter(r=>is.includes(r.i)),edits:e,keep:txt.texts}})};$('fonts').append(l)}}
+function mark(t){const m=$('mark');if(m)m.setAttribute('d',t&&t.box?'M'+t.box.map(p=>p.map(v=>v.toFixed(1)).join(' ')).join('L')+'Z':'')}
 
 function verdict(){const u=res.unexplained,f=res.off,n=res.palette.length;
-  if(!res.layers.length)say(warnSize+'No shapes found: the image looks like a single flat colour. Try a higher colour detail.',true);
+  if(!res.layers.length&&!texts().length)say(warnSize+'No shapes found: the image looks like a single flat colour. Try a higher colour detail.',true);
   else if(u>.12||f>.1||n>=24)say(warnSize+'This looks like a photograph or a drawing with a lot of shading. The result will be made of flat patches; a tracer cannot reproduce it faithfully.',true);
   else if(u>.03||f>.05||n>=16)say(warnSize+'Part of this image has shading or heavy JPG noise. Zoom in and compare before you use the result.');
   else say(warnSize)}
@@ -534,12 +1115,16 @@ function palette(){$('pal').innerHTML='';
     $('pal').append(d)})}
 
 const layersSVG=()=>res.layers.map(l=>`<g fill="${colours[l.k]}" fill-rule="evenodd">\n${l.paths.map(d=>`<path d="${d}"/>`).join('\n')}\n</g>`).join('\n');
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),n2=v=>+v.toFixed(2);
+const textSVG=()=>texts().filter(t=>t.use!==false&&t.runs.some(r=>r.ok)).map(t=>{const rs=t.runs.filter(r=>r.ok),f=t.face,a=n2(t.th*180/Math.PI);
+  return $('live').checked?`<g fill="${t.col||colours[t.k]}" font-family="${css(f.id)}"${f.w>400?' font-weight="700"':''}${f.it?' font-style="italic"':''}>\n${rs.map(r=>`<text transform="translate(${n2(r.x)} ${n2(r.y)})${a?` rotate(${a})`:''}"${r.dx?` x="${r.dx.join(' ')}"`:''} font-size="${n2(r.s)}"${!r.dx&&Math.abs(r.tr)>.02?` letter-spacing="${n2(r.tr)}"`:''}>${esc(r.t)}</text>`).join('\n')}\n</g>`
+   :`<g fill="${t.col||colours[t.k]}" aria-label="${esc(t.text).replace(/"/g,'&quot;')}">\n${rs.map(r=>`<path d="${r.d}"/>`).join('\n')}\n</g>`}).join('\n');
 const bgSVG=()=>$('trans').checked?'':`<rect width="${res.width}" height="${res.height}" fill="${colours[res.bg]}"/>\n`;
-const makeSVG=()=>`<svg xmlns="http://www.w3.org/2000/svg" width="${res.width}" height="${res.height}" viewBox="0 0 ${res.width} ${res.height}">\n${bgSVG()}${layersSVG()}\n</svg>\n`;
+const makeSVG=()=>`<svg xmlns="http://www.w3.org/2000/svg" width="${res.width}" height="${res.height}" viewBox="0 0 ${res.width} ${res.height}">\n${bgSVG()}${layersSVG()}\n${textSVG()}\n</svg>\n`;
 
 function build(){$('svg').innerHTML=`<defs><clipPath id="cl"><rect id="clr"/></clipPath><clipPath id="cr"><rect id="crr"/></clipPath></defs>
- <g clip-path="url(#cl)"><image href="${url}" width="${img.width}" height="${img.height}" preserveAspectRatio="none"/></g><g clip-path="url(#cr)"><g id="out"></g></g>`}
-function draw(){if(!res)return;$('out').innerHTML=bgSVG()+layersSVG();
+ <g clip-path="url(#cl)"><image href="${url}" width="${img.width}" height="${img.height}" preserveAspectRatio="none"/></g><g clip-path="url(#cr)"><g id="out"></g></g><path id="mark" fill="#2463e022" stroke="#2463e0" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`}
+function draw(){if(!res)return;$('out').innerHTML=bgSVG()+layersSVG()+textSVG();
   const n=res.layers.reduce((a,l)=>a+l.paths.length,0),kb=new Blob([makeSVG()]).size/1024;
   $('stat').textContent=`${res.width} × ${res.height} px · ${n} shape${n===1?'':'s'} · SVG ${kb<1000?Math.max(1,Math.round(kb))+' kB':(kb/1024).toFixed(1)+' MB'}`;pngNote()}
 function pngNote(){const s=+$('scale').value;$('pngsize').textContent=`PNG will be ${img.width*s} × ${img.height*s} px.`}
@@ -554,9 +1139,11 @@ function fit(){const b=box(),z=Math.min(b.width/img.width,b.height/img.height)*.
 function zoom(f,cx,cy){const b=box();cx=cx??b.width/2;cy=cy??b.height/2;const z=Math.max(.02,Math.min(80,view.z*f));view.x+=cx/view.z-cx/z;view.y+=cy/view.z-cy/z;view.z=z;place()}
 $('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('fit').onclick=fit;
 $('stage').addEventListener('wheel',e=>{e.preventDefault();const b=box();zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*(e.ctrlKey?.01:.004)),e.clientX-b.left,e.clientY-b.top)},{passive:false});
-const ptr=new Map();
-$('stage').addEventListener('pointerdown',e=>{if(e.target===$('split')||e.button)return;$('stage').setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);$('stage').classList.add('pan')});
-$('stage').addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+const inBox=(b,p)=>b&&inside(p,b);
+$('stage').addEventListener('click',e=>{if(!res||moved>4)return;const b=box(),p=[view.x+(e.clientX-b.left)/view.z,view.y+(e.clientY-b.top)/view.z],t=texts().find(t=>inBox(t.box,p)),x=t&&$('lines').querySelector(`[data-i="${t.i}"]`);if(x){x.focus({preventScroll:true});x.parentNode.scrollIntoView({block:'nearest'})}});
+let moved=0;const ptr=new Map();
+$('stage').addEventListener('pointerdown',e=>{if(e.target===$('split')||e.button)return;$('stage').setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;$('stage').classList.add('pan')});
+$('stage').addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);
   if(ptr.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;place()}
   else{const q=[...ptr].find(([k])=>k!==e.pointerId)[1],b=box(),d0=Math.hypot(o[0]-q[0],o[1]-q[1]),d1=Math.hypot(n[0]-q[0],n[1]-q[1]);if(d0>0)zoom(d1/d0,(n[0]+q[0])/2-b.left,(n[1]+q[1])/2-b.top)}
   ptr.set(e.pointerId,n)});

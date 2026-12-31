@@ -182,9 +182,17 @@ Pre-test to post-test probability with likelihood ratios and a 100-patient pictu
 
 ## vectorise
 
-Traces a schematic, chart or line drawing saved as JPG (or PNG, WebP, GIF) into an SVG or a clean PNG. No libraries and no upload; the tracer runs in a web worker. It finds the drawing's flat colours, writes each blurred edge pixel as a mix of two of them, and uses the proportions to place edges between pixels (marching squares on the upsampled coverage). Outlines are fitted with lines, circles, ellipses and Bézier curves (Schneider, Graphics Gems, 1990). Text becomes shapes, and lines become filled outlines. Photographs are not suitable, and the page says so.
+Traces a schematic, chart or line drawing saved as JPG (or PNG, WebP, GIF) into an SVG or a clean PNG. The image is never uploaded; the work is done in web workers. Photographs are not suitable, and the page says so.
 
-Checked on two synthetic drawings saved as JPG (quality 0.6) and compared with the same drawing rendered at four times the size. Mean error per colour channel, on a scale of 0–255:
+**Shapes.** The page finds the drawing's flat colours, writes each blurred edge pixel as a mix of two of them, and uses the proportions to place edges between pixels (marching squares on the upsampled coverage). Outlines are fitted with lines, circles, ellipses and Bézier curves (Schneider, Graphics Gems, 1990). Lines become filled outlines.
+
+**Text.** Lines of text are found at any angle and read with [Tesseract.js](https://github.com/naptha/tesseract.js). Each line is then drawn in 31 open font families and compared with the image's own pixels, which decides the font, size, weight, position and look-alike characters (hyphen or dash, 0 or O, x or ×). Arial, Times New Roman, Courier New, Calibri, Cambria, Georgia and Segoe UI have open fonts with the same measurements; anything else gets the closest match. A word that no font reproduces is traced instead. Each line can be corrected, given another font, or traced, and one switch turns recognition off for the whole drawing. The output is then what the tracer alone makes.
+
+Tesseract, opentype.js and the fonts come from jsDelivr at first use, about 10 MB. Without a connection the page traces everything.
+
+### Checks
+
+Traced shapes, compared with the same drawing rendered at four times the size. Mean error per colour channel, on a scale of 0–255:
 
 | Drawing | JPG, enlarged | Traced |
 |---|---|---|
@@ -193,6 +201,16 @@ Checked on two synthetic drawings saved as JPG (quality 0.6) and compared with t
 | Chart with gridlines and small text, 800 × 600 | 2.62 | 1.52 |
 | Chart, 1600 × 1200 | 1.50 | 0.93 |
 
-Text under about 14 px high in the source comes out misshapen.
+Text, on ten synthetic drawings at two sizes, saved as JPG (quality 0.6–0.7). A word counts as right only if every character is:
+
+| Drawings | Words | Right at first try | Right now |
+|---|---|---|---|
+| Five used to build the method | 552 | – | 540 (98%) |
+| Three added later | 304 | 251 (83%) | 296 (97%) |
+| Two added last | 240 | 200 (83%) | 228 (95%) |
+
+The faults found on the later drawings were fixed, so the last column flatters the method. For a new drawing, the 83% is the better guide. Of the 32 words not right now, 27 were traced, which keeps their shape, and 5 were set with a wrong character. Five small marks were read as text that was not there. So check numbers and units against the original.
+
+Text under about 14 px high that is not recognised comes out misshapen. Sub- and superscripts and characters that touch each other are the most likely to be missed. The checks are in `vectorise/tests/`.
 
 For education; none of these pages is a medical device.
